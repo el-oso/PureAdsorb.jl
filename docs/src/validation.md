@@ -222,15 +222,21 @@ correction (C2, above, covers that). All three quantities agree within 1 combine
 nscale`), worse than its 32-system NVT ceiling for a comparable case — bounding what a batched
 throughput comparison could even attempt.
 
-**RASPA IRMOF-1 methane isotherm: not attempted.** PureAdsorb's `read_cif` requires space group P1
-and a populated `_atom_site_charge` column. Three independent, unmodified public IRMOF-1 CIFs were
-checked (RASPA2's own canonical file, `numat/EQeq`, `SimonEnsemble/PorousMaterials.jl`): none has
-both — the RASPA2 file is `F m -3 m` with no charges, and the two P1 files also carry no charges
-(IRMOF-1's usual force fields assign charge per atom type/role, not per atom in the CIF). Producing
-a compliant file would mean either symmetry-expanding the non-P1 file or matching a separate
-literature charge table onto bare element-symbol labels by geometric role — exactly the kind of
-unstated structure hand-conversion this milestone's plan rules out, so it was not attempted, and no
-comparison against the published RASPA isotherm was run.
+**Methane in IRMOF-1: compared with experiment, not with another code.** `read_cif` expands
+RASPA2's own IRMOF-1 CIF (`data/raspa2_IRMOF-1.cif`, `F m -3 m`, #225, 192 listed operations) to
+424 atoms (Zn32 O104 C192 H96, Z = 8 formula units of Zn4O(BDC)3) at a density of 0.593 g/cm3
+(published ~0.59–0.61). The expansion reproduces `data/IRMOF-1_P1.cif`, produced from the same
+file by a separate script (`bench/irmof1_expand_to_p1.jl`), atom for atom, and that file matches PorousMaterials.jl's independently published P1 IRMOF-1 within 3e-5 (checked once;
+the GPL-licensed file is not committed). The file's charges are all zero, which is exact for
+TraPPE-UA methane: the guest site carries zero charge (`data/ch4.yaml`), so no host charge enters
+its energy.
+
+A 10-point, 3-replica isotherm at 298.15 K on a 2×2×2 supercell (`bench/gpu/irmof1_ch4_isotherm.jl`,
+UFF framework and TraPPE-UA methane from `data/trappe.yaml`) gives
+**13.55 ± 0.08 mol/kg at 36 atm**, 33% above the 10.17 mol/kg Eddaoudi et al. (Science 2002, 295,
+469) measured. No published RASPA GCMC curve for literal IRMOF-1 was found to compare against (the
+MOFX-DB "hMOF-6" curve is a fluorinated-linker derivative), so this is a check of plausibility, not
+a code-to-code validation.
 
 Every number above and its provenance is in `bench/results/README.md` and the JSON/test files it
 cites.

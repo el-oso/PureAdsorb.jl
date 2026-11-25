@@ -1228,27 +1228,14 @@ per system, auto-estimated at up to `1e4` times the ideal-gas reservoir occupanc
 what a like-for-like batched throughput comparison against kUPS's GCMC could even attempt; task 9
 did not attempt one (task 10 covers PureAdsorb's own throughput separately).
 
-### RASPA IRMOF-1 methane isotherm: blocked, not attempted
+### Methane in IRMOF-1 at 298.15 K
 
-PureAdsorb's `read_cif` accepts only space group P1 with a populated `_atom_site_charge` column
-(`src/structure.jl`). Three independent, publicly available IRMOF-1 structure files were checked
-directly (fetched unmodified, not edited):
-
-| Source | Space group | Charge column |
-|---|---|---|
-| `numat/RASPA2` (`structures/mofs/cif/IRMOF-1.cif`, D. Dubbeldam, RASPA's own canonical file) | `F m -3 m` (225) | absent |
-| `numat/EQeq` (`IRMOF-1.cif`) | P1 | absent |
-| `SimonEnsemble/PorousMaterials.jl` (`viz/IRMOF-1.cif`) | P1 | absent |
-
-No file combining both requirements was found. IRMOF-1's usual force fields (UFF/DREIDING LJ,
-literature or DDEC partial charges) assign charge **per atom type/role** (Zn, the central oxo
-O, carboxylate O, carboxylate C, substituted/unsubstituted ring C, H) rather than storing a value
-per atom in the CIF; producing a P1-with-charges file would mean either symmetry-expanding the
-non-P1 RASPA2 file or matching a separate literature charge table onto the P1 files' bare
-element-symbol labels by geometric/topological role — both are exactly the "hand-convert a
-structure without saying exactly what was done" the plan rules out, so neither was attempted. Per
-the plan's own contingency, this half of task 9 is reported as blocked rather than worked around:
-**no RASPA IRMOF-1 methane isotherm comparison was run.**
+`pureadsorb_isotherm_ch4_irmof1_neuromancer_cuda_f64_20260928_072d494.json`, produced by
+`bench/gpu/irmof1_ch4_isotherm.jl`: 10 pressures from 0.5 to 36 bar, 3 replicas, 2×2×2 supercell
+of `data/IRMOF-1_P1.cif`, RTX 4070, Float64, 500 warmup + 1000 production cycles. At 36 atm
+(3.6477e6 Pa) the loading is 13.55 ± 0.08 mol/kg, against 10.17 mol/kg measured by Eddaoudi et al.
+(Science 2002, 295, 469). The structure file's provenance and the reasons this is not a
+code-to-code comparison are in `docs/src/validation.md`.
 
 ## Task 10: GCMC throughput against kUPS, and per-system memory
 

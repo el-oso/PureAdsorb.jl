@@ -5,10 +5,10 @@
 # own `uv`-managed environment outside this repo, the sole approved exception to the project's
 # no-Python rule.
 #
-# Usage: KUPS=~/src/kups bench/run_kups.sh
+# Usage: KUPS=~/src/kups-v1.1.0 bench/run_kups.sh
 set -euo pipefail
 
-KUPS="${KUPS:-$HOME/src/kups}"
+KUPS="${KUPS:-$HOME/src/kups-v1.1.0}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "$HERE/results"
 LOG="$HERE/results/kups_widom_$(hostname)_$(date +%Y%m%d).log"

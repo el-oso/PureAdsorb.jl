@@ -4,13 +4,12 @@
 # a one-off checkout with its own `uv`-managed environment outside this repo, the sole approved
 # exception to the project's no-Python rule.
 #
-# `mcmc_rigid.yaml` labels its pressure "10_000  # Pa (10 bar)", which is wrong: 1e4 Pa is
-# 0.1 bar. It also sets translation_prob/rotation_prob/reinsertion_prob to 0, leaving
+# `mcmc_rigid.yaml` runs at 1e4 Pa (0.1 bar). It sets translation_prob/rotation_prob/reinsertion_prob to 0, leaving
 # exchange_prob at its RunConfig default (0.5) as the only nonzero move weight, so every cycle is
 # an exchange attempt regardless of that default's absolute value. Modes:
 #
-#   main     -- runs mcmc_rigid.yaml UNCHANGED (the labelled-vs-actual pressure and the
-#               100%-exchange move mix are exactly what task 9 must match, not correct), then a
+#   main     -- runs mcmc_rigid.yaml UNCHANGED (its pressure and 100%-exchange
+#               move mix are what PureAdsorb's GCMC validation matches), then a
 #               second short NVT-only run of the same host at init_adsorbates: [0] to get kUPS's
 #               host-host energy baseline (kUPS reports the FULL system energy; PureAdsorb's
 #               total_energy never does, since that term is a constant that cancels). Both are
@@ -19,11 +18,11 @@
 #               warmup) batched into one run, nsys doubling from 1 until a genuine failure
 #               (OOM), to find kUPS's GCMC memory ceiling.
 #
-# Usage: KUPS=~/src/kups bench/run_kups_gcmc.sh main
-#        KUPS=~/src/kups bench/run_kups_gcmc.sh nscale [num_cycles] [max_nsys]
+# Usage: KUPS=~/src/kups-v1.1.0 bench/run_kups_gcmc.sh main
+#        KUPS=~/src/kups-v1.1.0 bench/run_kups_gcmc.sh nscale [num_cycles] [max_nsys]
 set -uo pipefail
 
-KUPS="${KUPS:-$HOME/src/kups}"
+KUPS="${KUPS:-$HOME/src/kups-v1.1.0}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATE="$(date +%Y%m%d)"
 LOGDIR="$HERE/results/logs"
@@ -35,20 +34,26 @@ EXDIR="$KUPS/examples"
 
 # Extracts one system's analyze_mcmc_file() result (system id 0 only -- every mode here runs
 # single- or identical-system batches) as JSON: {energy:{mean,sem,n_blocks}, loading:{...},
-# heat_of_adsorption:{...}} (kUPS's own sign convention, NOT negated -- task 9's own comment
-# negates it when comparing to PureAdsorb's Widom-convention q_st).
+# heat_of_adsorption:{...}}, energies in eV. heat_of_adsorption keeps kUPS's own sign convention;
+# bench/gcmc_vs_kups.jl negates it when comparing to PureAdsorb's Widom-convention q_st. kUPS
+# returns energies as unit-tagged quantities and loading as a plain count.
 analyze_to_json() {
     local h5="$1"
     ( cd "$KUPS" && JULIA_GUARD=off uv run python -c "
 import json, sys
+import jax
+jax.config.update('jax_enable_x64', True)  # The analysis process enables 64-bit floats itself: only kUPS's simulation entry points do.
 from kups.application.mcmc.analysis import analyze_mcmc_file
+from kups.core.units.catalog import eV
 r = analyze_mcmc_file('$h5')[0]
-def ba(x):
-    return {'mean': float(x.mean if x.mean.ndim == 0 else x.mean[0]),
-            'sem': float(x.sem if x.sem.ndim == 0 else x.sem[0]),
+def ba(x, unit=None):
+    mean = x.mean if unit is None else x.mean.to(unit)
+    sem = x.sem if unit is None else x.sem.to(unit)
+    return {'mean': float(mean if mean.ndim == 0 else mean[0]),
+            'sem': float(sem if sem.ndim == 0 else sem[0]),
             'n_blocks': int(x.n_blocks)}
-print(json.dumps({'energy': ba(r.energy), 'loading': ba(r.loading),
-                   'heat_of_adsorption': ba(r.heat_of_adsorption)}))
+print(json.dumps({'energy': ba(r.energy, eV), 'loading': ba(r.loading),
+                   'heat_of_adsorption': ba(r.heat_of_adsorption, eV)}))
 "
     )
 }
@@ -79,15 +84,15 @@ adsorbates:
 
 hosts:
   - cif_file: host/RUBTAK.cif
-    pressure: 10_000   # Pa
-    temperature: 298.15   # K
+    pressure: "10000 Pa"
+    temperature: "298.15 K"
     init_adsorbates: [0]
     cell_replication: 3
 
 lj: !import ["lennard_jones/trappe.yaml"]
 
 ewald:
-  real_cutoff: 12.0
+  real_cutoff: "12.0 angstrom"
   precision: 1.e-6
 
 run:
@@ -115,7 +120,7 @@ EOF
         --arg date "$(date -Iseconds)" --argjson main "$main_json" --argjson baseline "$baseline_json" \
         '{meta: {host: $host, gpu: $gpu, backend: "kups-jax", precision: "f64", kups_commit: $kups_commit,
                  date: $date,
-                 config: "examples/mcmc_rigid.yaml unchanged: RUBTAK 3x3x3, CO2, 298.15K, pressure=1e4 Pa (labelled 10 bar in the yaml, actually 0.1 bar), 100% exchange (other three move probs are 0), num_cycles=10000, num_warmup_cycles=1000, min_cycle_length=20, seed=42",
+                 config: "examples/mcmc_rigid.yaml unchanged: RUBTAK 3x3x3, CO2, 298.15K, pressure=1e4 Pa (0.1 bar), 100% exchange (other three move probs are 0), num_cycles=10000, num_warmup_cycles=1000, min_cycle_length=20, seed=42",
                  baseline_config: "same host, init_adsorbates=[0], exchange_prob=0, 100 cycles, gives U_host-host (kUPS reports the FULL system energy; PureAdsorb never does)"},
           main: $main, baseline: $baseline}' > "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
     echo "wrote $OUT"
@@ -137,13 +142,13 @@ elif [ "$mode" = "nscale" ]; then
             echo ''
             echo 'hosts:'
             for _ in $(seq 1 "$nsys"); do
-                echo '  - {cif_file: host/RUBTAK.cif, pressure: 10_000, temperature: 298.15, init_adsorbates: [0], cell_replication: 3}'
+                echo '  - {cif_file: host/RUBTAK.cif, pressure: "10000 Pa", temperature: "298.15 K", init_adsorbates: [0], cell_replication: 3}'
             done
             echo ''
             echo 'lj: !import ["lennard_jones/trappe.yaml"]'
             echo ''
             echo 'ewald:'
-            echo '  real_cutoff: 12.0'
+            echo '  real_cutoff: "12.0 angstrom"'
             echo '  precision: 1.e-6'
             echo ''
             echo 'run:'

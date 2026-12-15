@@ -31,10 +31,10 @@
 # cycle ("1/1"), plus the exit-status check above; there is no independent count of insertions
 # actually performed.
 #
-# Usage: KUPS=~/src/kups REPS=5 bench/run_headtohead.sh
+# Usage: KUPS=~/src/kups-v1.1.0 REPS=5 bench/run_headtohead.sh
 set -uo pipefail
 
-KUPS="${KUPS:-$HOME/src/kups}"
+KUPS="${KUPS:-$HOME/src/kups-v1.1.0}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
 REPS="${REPS:-5}"
@@ -97,10 +97,10 @@ for point in $GRID; do
         echo "  - !import [\"$KUPS/examples/adsorbate/co2.yaml\"]"
         echo "hosts:"
         for _ in $(seq 1 "$nsys"); do
-            printf '  - {cif_file: %s/examples/host/RUBTAK.cif, pressure: 100_000, temperature: 298.15, init_adsorbates: [0], cell_replication: 3}\n' "$KUPS"
+            printf '  - {cif_file: %s/examples/host/RUBTAK.cif, pressure: "100000 Pa", temperature: "298.15 K", init_adsorbates: [0], cell_replication: 3}\n' "$KUPS"
         done
         echo "lj: !import [\"$KUPS/examples/lennard_jones/trappe.yaml\"]"
-        echo "ewald: {real_cutoff: 12.0, precision: 1.e-6}"
+        echo "ewald: {real_cutoff: "12.0 angstrom", precision: 1.e-6}"
         printf 'run: {out_file: %s, num_cycles: 1, num_warmup_cycles: 0, num_displacements_per_cycle: 0, num_widom_per_cycle: %d, translation_prob: 0.333, rotation_prob: 0.333, reinsertion_prob: 0.333, seed: 42}\n' "$h5" "$per_system"
         echo "max_num_adsorbates: 200"
     } > "$yaml"

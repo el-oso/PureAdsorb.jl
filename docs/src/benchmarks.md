@@ -71,9 +71,9 @@ The same comparison with kUPS at commit `e183c9a` and PureAdsorb at `b26cb8a` (S
 
 kUPS forces `jax_enable_x64` and has no Float32 mode for this workload, so the Float32 rows
 have no kUPS counterpart; they are compared against kUPS's Float64 rate at 1 framework for
-reference only. The figure below plots this earlier measurement.
+reference only. The figure below plots the kUPS v1.1.0 comparison above, not this earlier table.
 
-![Widom marginal insertion rate, kUPS e183c9a and PureAdsorb b26cb8a](assets/widom_vs_kups.png)
+![Widom marginal insertion rate, Float64, single cycle: kUPS v1.1.0 and PureAdsorb e85ca1e](assets/widom_vs_kups.png)
 
 ## Widom insertion rate, other hardware
 

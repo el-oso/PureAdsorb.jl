@@ -44,11 +44,11 @@ references. Nothing in later tasks may assume a convention this task did not rea
    pure-component limit and a published/hand-computed binary case.
 2. State and batch: per-species occupancy and capacity in `SystemState`; guests of several
    rigid species in one batch.
-3. Moves: per-species insertion/deletion (and identity swap if kUPS has it), keeping detailed
+3. Moves: per-species insertion/deletion (kUPS has no identity swap, so neither does PureAdsorb), keeping detailed
    balance; extend the energy audit to mixed systems.
 4. Gates: ideal-gas limit per species; Henry regime reproduces each species' Widom K_H;
-   a binary GCMC run (CO2/N2 in RUBTAK, kUPS's example inputs) agrees with kUPS v1.1.0
-   per-species loading and energy within combined standard errors.
+   a binary GCMC run agrees with kUPS v1.1.0
+   per-species loading and energy within combined standard errors. kUPS ships no mixture input; the case is CO2/N2 15/85 in RUBTAK built only from kUPS's own `examples/adsorbate/{co2,n2}.yaml`, `examples/lennard_jones/trappe.yaml` and `examples/host/RUBTAK.cif`, with k_ij = 0 and one pressure near 1 bar; the docs name these as the only values PureAdsorb chose.
 5. Benchmark: binary GCMC throughput vs kUPS v1.1.0 at 1 and 8 frameworks.
 
 ## Analysis

@@ -28,6 +28,7 @@ include("moves.jl")
 include("audit.jl")
 include("nvt.jl")
 include("gcmc.jl")
+include("mixture_moves.jl")
 include("isotherm.jl")
 include("units.jl")
 
@@ -35,6 +36,6 @@ export Framework, read_cif, replicate, ForceField, read_forcefield, Guest, read_
     EwaldParams, FrameworkBatch, widom, WidomResult, SystemState,
     MoveWorkspace, mc_step!, MOVE_TRANSLATION, MOVE_ROTATION, MOVE_REINSERTION,
     run_nvt!, NVTResult, peng_robinson_fugacity, run_gcmc!, GCMCResult,
-    run_isotherm!, IsothermResult, combine_replicas
+    run_isotherm!, IsothermResult, combine_replicas, MixtureWorkspace, MixtureGCMCResult
 
 end

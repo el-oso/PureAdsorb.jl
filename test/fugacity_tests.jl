@@ -175,3 +175,63 @@ end
         @test isfinite(r.f) && isfinite(r.phi) && isfinite(r.Z)
     end
 end
+
+@testitem "one-component mixture method equals the pure method" begin
+    co2 = (303.75, 7.84e6, 0.22394)
+    n2 = (126.192, 3.3958e6, 0.0372)
+    for (tc, pc, omega) in (co2, n2), P in (1.0e4, 1.0e5, 1.0e6, 1.0e7)
+        p = PureAdsorb.peng_robinson_fugacity(P, 298.15, tc, pc, omega)
+        m = PureAdsorb.peng_robinson_fugacity(P, 298.15, [tc], [pc], [omega], [1.0], fill(0.0, 1, 1))
+        @test only(m.f) ≈ p.f rtol = 1.0e-13
+        @test only(m.Z) ≈ p.Z rtol = 1.0e-13
+        @test only(m.phi) ≈ p.phi rtol = 1.0e-13
+    end
+end
+
+@testitem "a mixture of identical components reduces to the pure gas at the total pressure" begin
+    tc, pc, omega = 303.75, 7.84e6, 0.22394
+    y = [0.3, 0.7]
+    for P in (1.0e5, 1.0e6, 5.0e6)
+        # Identical components with k_ij = 0 reduce to the pure parameters.
+        kmat = [0.0 0.0; 0.0 0.0]
+        p = PureAdsorb.peng_robinson_fugacity(P, 298.15, tc, pc, omega)
+        m = PureAdsorb.peng_robinson_fugacity(P, 298.15, [tc, tc], [pc, pc], [omega, omega], y, kmat)
+        @test m.phi ≈ fill(p.phi, 2) rtol = 1.0e-13
+        @test m.f ≈ y .* p.f rtol = 1.0e-13
+        @test sum(m.f) ≈ p.f rtol = 1.0e-13
+    end
+end
+
+@testitem "binary mixtures match independent high-precision textbook values" begin
+    # Reference values: Peng-Robinson with one-fluid van der Waals mixing evaluated in
+    # dimensional form (`a_i = 0.45724 R^2 Tc^2 alpha / Pc`, `b_i = 0.0778 R Tc / Pc`,
+    # `a = sum y_i y_j sqrt(a_i a_j)`, `A = aP/(RT)^2`, `B = bP/(RT)`), the cubic root found by
+    # Newton iteration from Z = 1 in 200-bit arithmetic, and Peng & Robinson (1976) eq. 22 for
+    # ln phi_i. All cases have a single real root. Constants from kUPS's co2/n2/ch4 adsorbate
+    # files, T = 298.15 K, k_ij = 0.
+    co2 = (303.75, 7.84e6, 0.22394)
+    n2 = (126.192, 3.3958e6, 0.0372)
+    ch4 = (190.564, 4.5992e6, 0.01142)
+    cases = [
+        (c = (co2, n2), y = [0.15, 0.85], P = 1.0e5, Z = 0.9990599556008152, lnphi = [-0.003929576805342139, -0.00041472275467945035]),
+        (c = (co2, n2), y = [0.15, 0.85], P = 1.0e6, Z = 0.9909455364187618, lnphi = [-0.039092977474067855, -0.003980113141950625]),
+        (c = (co2, ch4), y = [0.5, 0.5], P = 1.0e5, Z = 0.9964356720439359, lnphi = [-0.005017938101518137, -0.0021087637434947914]),
+        (c = (co2, ch4), y = [0.5, 0.5], P = 1.0e6, Z = 0.9641816006660721, lnphi = [-0.05063135684886344, -0.020811137203178016]),
+    ]
+    for t in cases
+        r = PureAdsorb.peng_robinson_fugacity(
+            t.P, 298.15, [x[1] for x in t.c], [x[2] for x in t.c], [x[3] for x in t.c], t.y, fill(0.0, 2, 2)
+        )
+        @test r.Z ≈ fill(t.Z, 2) rtol = 1.0e-12
+        @test log.(r.phi) ≈ t.lnphi rtol = 1.0e-10
+        @test log.(r.f) ≈ log.(t.y .* t.P) .+ t.lnphi rtol = 1.0e-12
+    end
+end
+
+@testitem "mixture fugacity rejects bad compositions and shapes" begin
+    args = ([303.75, 126.192], [7.84e6, 3.3958e6], [0.22394, 0.0372])
+    k = fill(0.0, 2, 2)
+    @test_throws "sum to 1" PureAdsorb.peng_robinson_fugacity(1.0e5, 298.15, args..., [0.5, 0.6], k)
+    @test_throws "sum to 1" PureAdsorb.peng_robinson_fugacity(1.0e5, 298.15, args..., [1.5, -0.5], k)
+    @test_throws DimensionMismatch PureAdsorb.peng_robinson_fugacity(1.0e5, 298.15, args..., [0.5, 0.5], fill(0.0, 1, 1))
+end

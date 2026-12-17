@@ -37,12 +37,77 @@ function cubic_roots(c2::T, c1::T, c0::T) where {T <: AbstractFloat}
     end
 end
 
-# Peng-Robinson's single-component fugacity coefficient at compressibility `Z` (Peng & Robinson
-# 1976, eq. 22 with mole fraction 1 and no binary interaction — the same reduction kUPS's own test
-# suite checks its multicomponent formula against, `test/mcmc/test_fugacity.py::_pr_log_phi`).
-# Finite only for `Z > B`; callers evaluate this only at roots already filtered on that condition.
-log_fugacity_coefficient(Z::T, A::T, B::T) where {T} =
-    (Z - 1) - log(Z - B) - A / (2 * sqrt(T(2)) * B) * log((Z + (1 + sqrt(T(2))) * B) / (Z + (1 - sqrt(T(2))) * B))
+"""
+    peng_robinson_fugacity(P, Tgas, tc, pc, omega, y, k) -> (; f, phi, Z)
+
+Peng-Robinson fugacities of the components of a gas mixture at total pressure `P` and temperature
+`Tgas`. `tc`, `pc`, `omega` are the components' critical temperatures, critical pressures and
+acentric factors, `y` their mole fractions (non-negative, summing to 1) and `k` the symmetric-by-
+convention `n × n` binary interaction matrix. Returns vectors `f` (same units as `P`), `phi = f ./
+(y .* P)` and `Z`, one entry per component.
+
+One-fluid van der Waals mixing: `a_ij = (1 - k_ij) sqrt(a_i a_j)`, `b = Σ y_i b_i`,
+`a = Σ y_i y_j a_ij`, each component's dimensionless parameters built from its own reduced
+pressure and temperature. As in kUPS, each component takes the cubic root, among those real with
+`Z > B`, that minimizes its own `ln phi_i`, so `Z` can differ between components, and
+`f_i = y_i phi_i P`.
+
+Throws `ArgumentError` for non-positive `P`, `Tgas`, `tc`, `pc`, negative `y` or `y` not summing
+to 1, and `DimensionMismatch` for inconsistent lengths.
+"""
+function peng_robinson_fugacity(
+        P::T, Tgas::T, tc::AbstractVector{T}, pc::AbstractVector{T}, omega::AbstractVector{T},
+        y::AbstractVector{T}, k::AbstractMatrix{T}
+    ) where {T <: AbstractFloat}
+    Base.require_one_based_indexing(tc, pc, omega, y, k)
+    n = length(tc)
+    (length(pc) == n && length(omega) == n && length(y) == n && size(k) == (n, n)) ||
+        throw(DimensionMismatch("tc, pc, omega, y must have length $n and k must be $n×$n"))
+    P > zero(T) || throw(ArgumentError("peng_robinson_fugacity: P=$P must be positive"))
+    Tgas > zero(T) || throw(ArgumentError("peng_robinson_fugacity: Tgas=$Tgas must be positive"))
+    all(>(zero(T)), tc) || throw(ArgumentError("peng_robinson_fugacity: tc=$tc must be positive"))
+    all(>(zero(T)), pc) || throw(ArgumentError("peng_robinson_fugacity: pc=$pc must be positive"))
+    (all(>=(zero(T)), y) && isapprox(sum(y), one(T); atol = 100 * eps(T))) ||
+        throw(ArgumentError("peng_robinson_fugacity: y=$y must be non-negative and sum to 1"))
+
+    Pr = P ./ pc
+    Tr = Tgas ./ tc
+    m = @. T(0.37464) + T(1.54226) * omega - T(0.26992) * omega^2
+    sqrt_alpha = @. 1 + m * (1 - sqrt(Tr))
+    Ai = @. T(0.45724) * Pr / Tr^2 * sqrt_alpha^2
+    Bi = @. T(0.0778) * Pr / Tr
+    Aij = @. (1 - k) * sqrt(Ai * Ai')
+    Aijy = Aij * y # Σ_j A_ij y_j
+    B = sum(y .* Bi)
+    A = sum(y .* Aijy)
+
+    roots = cubic_roots(B - 1, A - 3 * B^2 - 2 * B, -(A * B - B^2 - B^3))
+    # `eps(T)^(1/2)` bounds the rounding noise on a real root's (nominally zero) imaginary part;
+    # `eps(T)^(3/4)` is the strictly-positive margin `Z` needs over `B` for `log(Z - B)` to stay
+    # finite and well-scaled.
+    tol_im = sqrt(eps(T))
+    tol_re = eps(T)^T(3 / 4)
+    valid = [real(r) for r in roots if abs(imag(r)) < tol_im && real(r) > B + tol_re]
+    isempty(valid) && throw(
+        ArgumentError(
+            "peng_robinson_fugacity: no root has Z > B (an unphysical state point) at " *
+                "P=$P, Tgas=$Tgas, tc=$tc, pc=$pc, omega=$omega, y=$y"
+        )
+    )
+
+    sq2 = sqrt(T(2))
+    lnphi_at(i, Z) = (Bi[i] / B) * (Z - 1) - log(Z - B) -
+        A / (2 * sq2 * B) * (2 * Aijy[i] / A - Bi[i] / B) *
+        log((Z + (1 + sq2) * B) / (Z + (1 - sq2) * B))
+    Z = similar(Bi)
+    lnphi = similar(Bi)
+    for i in eachindex(Bi)
+        lnphi[i], j = findmin(Zc -> lnphi_at(i, Zc), valid)
+        Z[i] = valid[j]
+    end
+    phi = exp.(lnphi)
+    return (f = phi .* y .* P, phi = phi, Z = Z)
+end
 
 """
     peng_robinson_fugacity(P, Tgas, tc, pc, omega) -> (; f, phi, Z)
@@ -50,10 +115,11 @@ log_fugacity_coefficient(Z::T, A::T, B::T) where {T} =
 
 Peng-Robinson fugacity `f` (same pressure units as `P`), fugacity coefficient `phi = f/P`, and
 compressibility factor `Z` for a pure gas at pressure `P` and temperature `Tgas`, from its critical
-temperature `tc`, critical pressure `pc` and acentric factor `omega` (`Guest`'s fields). Unlike
-kUPS, which returns `log(f)`, this returns `f`/`phi` directly (what a μVT move's acceptance ratio
-needs); `phi = exp(ln_phi)` can overflow `Inf` for `P`/`Tgas`/`omega` combinations far outside any
-real gas's, where kUPS's log-domain result would stay finite.
+temperature `tc`, critical pressure `pc` and acentric factor `omega` (`Guest`'s fields). This is the
+one-component case of the mixture method. Unlike kUPS, which returns `log(f)`, this returns
+`f`/`phi` directly (what a μVT move's acceptance ratio needs); `phi = exp(ln_phi)` can overflow
+`Inf` for `P`/`Tgas`/`omega` combinations far outside any real gas's, where kUPS's log-domain
+result would stay finite.
 
 The Peng-Robinson equation of state is a cubic in `Z`. Above the critical temperature it has one
 real root; below it, over a range of pressures where liquid and vapor coexist, it has three. Of the
@@ -67,10 +133,7 @@ This is NOT always the largest root: at a pressure above the liquid-vapor coexis
 a subcritical `Tgas`, the SMALLEST valid root (the liquid-like density) has the lower fugacity
 coefficient and is selected instead — pinned directly against kUPS at exactly such a point in
 `fugacity_tests.jl` ("three real roots, above the coexistence pressure, selects the liquid
-branch"). A caller supplying only genuinely vapor-phase state points (any pressure at or above the
-critical temperature, or a pressure below the coexistence pressure otherwise) always gets the
-largest (vapor) root back, since that is then the one with the lowest fugacity coefficient — the
-regime `fugacity_tests.jl`'s other three-real-root pins exercise.
+branch").
 
 Throws `ArgumentError` for a non-positive `P`, `Tgas`, `tc` or `pc`, and if no root has `Z > B`.
 That second case cannot happen for positive `P`/`Tgas`/`tc`/`pc` (any acentric factor): the cubic's
@@ -80,43 +143,8 @@ theorem. This check is a defensive fail-fast against non-finite coefficients (ov
 extreme input) rather than a reachable branch for physically sensible arguments.
 """
 function peng_robinson_fugacity(P::T, Tgas::T, tc::T, pc::T, omega::T) where {T <: AbstractFloat}
-    P > zero(T) || throw(ArgumentError("peng_robinson_fugacity: P=$P must be positive"))
-    Tgas > zero(T) || throw(ArgumentError("peng_robinson_fugacity: Tgas=$Tgas must be positive"))
-    tc > zero(T) || throw(ArgumentError("peng_robinson_fugacity: tc=$tc must be positive"))
-    pc > zero(T) || throw(ArgumentError("peng_robinson_fugacity: pc=$pc must be positive"))
-    Pr = P / pc
-    Tr = Tgas / tc
-    m = T(0.37464) + T(1.54226) * omega - T(0.26992) * omega^2
-    sqrt_alpha = 1 + m * (1 - sqrt(Tr))
-    A = T(0.45724) * Pr / Tr^2 * sqrt_alpha^2
-    B = T(0.0778) * Pr / Tr
-
-    roots = cubic_roots(B - 1, A - 3 * B^2 - 2 * B, -(A * B - B^2 - B^3))
-    # `eps(T)^(1/2)` bounds the rounding noise on a real root's (nominally zero) imaginary part;
-    # `eps(T)^(3/4)` is the strictly-positive margin `Z` needs over `B` for `log(Z - B)` to stay
-    # finite and well-scaled — the same two tolerances kUPS's own root filter uses.
-    tol_im = sqrt(eps(T))
-    tol_re = eps(T)^T(3 / 4)
-
-    bestZ = T(NaN)
-    bestlnphi = T(Inf)
-    for r in roots
-        Zc = real(r)
-        (abs(imag(r)) < tol_im && Zc > B + tol_re) || continue
-        lnphi = log_fugacity_coefficient(Zc, A, B)
-        if lnphi < bestlnphi
-            bestlnphi = lnphi
-            bestZ = Zc
-        end
-    end
-    isfinite(bestlnphi) || throw(
-        ArgumentError(
-            "peng_robinson_fugacity: no root has Z > B (an unphysical state point) at " *
-                "P=$P, Tgas=$Tgas, tc=$tc, pc=$pc, omega=$omega"
-        )
-    )
-    phi = exp(bestlnphi)
-    return (f = phi * P, phi = phi, Z = bestZ)
+    r = peng_robinson_fugacity(P, Tgas, [tc], [pc], [omega], [one(T)], fill(zero(T), 1, 1))
+    return (f = only(r.f), phi = only(r.phi), Z = only(r.Z))
 end
 
 peng_robinson_fugacity(P, Tgas, guest::Guest{T}) where {T} =

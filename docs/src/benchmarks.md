@@ -322,7 +322,7 @@ CO2/N2 15/85 in RUBTAK 3×3×3 at 298.15 K and 1 bar, `k_ij = 0`, Float64, the c
 `bench/kups_mixture_co2_n2_rubtak.yaml` (the same inputs as the CO2/N2 row of the binary GCMC
 validation in `docs/src/validation.md`). Both codes run `nsys` identical chains with kUPS's default
 move mix (half exchange, the rest translation, rotation and reinsertion), no warmup, no energy audit,
-and a cycle of exactly 200 steps (`min_cycle_length = 200` exceeds every occupancy). Wall time
+and a cycle of exactly 200 steps (PureAdsorb `cycle_length = 200`, kUPS `min_cycle_length = 200`, which exceeds every occupancy). Wall time
 against cycle count is a line; its slope is the cost of one cycle and its intercept absorbs process
 start-up, compilation and per-call setup. PureAdsorb's points are one timed `run_gcmc!` call each
 after a compile run (400, 1600 and 3200 cycles,

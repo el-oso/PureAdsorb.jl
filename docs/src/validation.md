@@ -310,7 +310,7 @@ pressure (1 bar) and the binary interaction parameters (`k_ij = 0`). Everything 
 file used unchanged: `examples/adsorbate/{co2,n2,ch4}.yaml`, `examples/lennard_jones/trappe.yaml`
 and `examples/host/RUBTAK.cif` (copied in `data/`), with the settings of the single-species GCMC
 comparison above: RUBTAK 3×3×3, 298.15 K, 12 Å real-space and Ewald cutoffs, Ewald precision 1e-6,
-1000 warmup and 10,000 production cycles, `min_cycle_length` 20, kUPS's default move weights. The
+1000 warmup and 10,000 production cycles, `cycle_length` 20 (kUPS: `min_cycle_length` 20), kUPS's default move weights. The
 kUPS inputs are `bench/kups_mixture_{co2_n2,co2_ch4}_rubtak.yaml`, run by
 `bench/run_kups_mixture.sh`; PureAdsorb runs `bench/gpu/mixture_gcmc.jl` on the RTX 4070 in Float64
 (PureAdsorb commit `bf4073b`, kUPS commit `7bbe7f7`). A comparison script,

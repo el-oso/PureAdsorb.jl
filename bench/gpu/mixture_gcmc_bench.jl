@@ -1,6 +1,6 @@
 # Binary GCMC throughput: CO2/N2 15/85 in RUBTAK 3x3x3, 298.15 K, 1 bar, k_ij = 0, `nsys` identical
 # chains, the default move mix (exchange_prob 0.5), no warmup, no energy audit. A cycle is exactly
-# 200 steps (`min_cycle_length` exceeds any occupancy), so wall time against cycle count is a line
+# 200 steps (`cycle_length = 200`), so wall time against cycle count is a line
 # whose slope is the cost of one cycle; the intercept absorbs per-call setup and the first cycles'
 # empty-system start. Every point is one timed `run_gcmc!` call after a compile run, as in
 # `bench/run_kups_mixture.sh nscale` (which fits the same line to kUPS's process wall times).
@@ -38,7 +38,7 @@ function timed(nsys, cycles)
     return @elapsed run_gcmc!(
         b, st, gs, ff; T = 298.15, n_warmup = 0, n_production = cycles, n_audit = typemax(Int), step_trans = fill(0.3, nsys),
         step_rot = fill(0.3, nsys), fugacity = repeat(fug.f, 1, nsys), exchange_prob = 0.5,
-        min_cycle_length = STEPS_PER_CYCLE, seed = 42, nblocks = 10, backend
+        cycle_length = STEPS_PER_CYCLE, seed = 42, nblocks = 10, backend
     )
 end
 
@@ -65,7 +65,7 @@ end
 host = get(ENV, "PA_HOST", gethostname())
 meta = (;
     host, gpu, backend = backend_name, precision = "f64", julia = string(VERSION), commit, date = string(now()), steps_per_cycle = STEPS_PER_CYCLE,
-    config = "CO2/N2 15/85, RUBTAK 3x3x3, 298.15 K, 1e5 Pa, k_ij = 0, exchange_prob 0.5, no warmup, no audit, min_cycle_length $STEPS_PER_CYCLE",
+    config = "CO2/N2 15/85, RUBTAK 3x3x3, 298.15 K, 1e5 Pa, k_ij = 0, exchange_prob 0.5, no warmup, no audit, cycle_length $STEPS_PER_CYCLE",
 )
 outpath = joinpath(@__DIR__, "..", "results", "pureadsorb_mixture_gcmc_throughput_$(host)_$(backend_name)_f64_$(Dates.format(now(), "yyyymmdd"))_$commit.json")
 open(io -> JSON.print(io, (; meta, samples, fits), 2), outpath, "w")

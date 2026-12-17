@@ -42,17 +42,14 @@
     # (every cycle is an exchange attempt) rather than a raw `mc_exchange!` loop -- the same
     # "one system per replica" design `ideal_gas_tests.jl`'s own `ideal_gas_replicas` uses and for
     # the same reason (`mc_exchange!`'s one-coin-per-launch draw correlates every system in a
-    # shared batch). At `λ = ⟨N⟩` near 1, P2's live cycle length stays near 1 while occupancy is
-    # low, so a `min_cycle_length` of just 1 makes `ncycles` cycles far fewer total attempts than
-    # `ideal_gas_tests.jl`'s own fixed `nattempts`; `min_cycle_length` here is instead set well
-    # above the target loading so every cycle attempts a comparable number of moves regardless of
-    # the instantaneous occupancy. `nblocks_per_chain = 1`, for the same reason
+    # shared batch). `cycle_length` is set well above the target loading so each cycle attempts enough moves to
+    # decorrelate successive samples. `nblocks_per_chain = 1`, for the same reason
     # `ideal_gas_tests.jl`'s own `ideal_gas_replicas` sets it: `K` replicas of many cheap,
     # single-guest-site, non-interacting attempts is a CPU microbenchmark shape, not the GPU-scale
     # workload the exchange kernels' workgroup fan-out is for.
     function gcmc_ideal_gas_replicas(
             b::PureAdsorb.FrameworkBatch{F}, g::PureAdsorb.Guest{F}, ff, fugacity_pa::F, T::F;
-            capacity::Integer, K::Integer, n_warmup::Integer, n_production::Integer, min_cycle_length::Integer,
+            capacity::Integer, K::Integer, n_warmup::Integer, n_production::Integer, cycle_length::Integer,
             seed0::Integer = 5000
         ) where {F}
         Ns = Vector{Int}(undef, K)
@@ -61,7 +58,7 @@
             run_gcmc!(
                 b, st, g, ff; T, n_warmup, n_production, n_audit = n_warmup + n_production + 1,
                 step_trans = [F(0.3)], step_rot = [F(0.3)], fugacity = [fugacity_pa], exchange_prob = F(1),
-                seed = seed0 + 7 * k + 3, nblocks = 4, min_cycle_length, nblocks_per_chain = 1
+                seed = seed0 + 7 * k + 3, nblocks = 4, cycle_length, nblocks_per_chain = 1
             )
             Ns[k] = st.occupancy[1]
         end
@@ -79,11 +76,10 @@ end
         step_rot = [0.3, 0.3], seed = 11, nblocks = 4,
     )
     nvt_results = run_nvt!(b, st_nvt, g, ff; common..., n_widom_per_cycle = 3, widom_seed = 999)
-    gcmc_results = run_gcmc!(b, st_gcmc, g, ff; common..., fugacity = [1.0, 1.0], exchange_prob = 0.0)
+    gcmc_results = run_gcmc!(b, st_gcmc, g, ff; common..., fugacity = [1.0, 1.0], exchange_prob = 0.0, cycle_length = 5)
 
-    # `exchange_prob = 0` never draws the exchange coin (`&&`'s short-circuit) and the cycle
-    # length -- recomputed every cycle from occupancy that here never changes -- equals
-    # `run_nvt!`'s own fixed value, so the two drivers' move sequences coincide exactly: compare
+    # `exchange_prob = 0` never draws the exchange coin (`&&`'s short-circuit) and
+    # `cycle_length = 5` equals `run_nvt!`'s own cycle (the largest initial occupancy), so the two drivers' move sequences coincide exactly: compare
     # VALUES of the shared `SystemState` fields, which stay the same `SVector{NMOVETYPES}` type in
     # both paths since exchange attempts here never touch `accepted`/`attempted` at all.
     @test st_nvt.refpoints == st_gcmc.refpoints
@@ -135,7 +131,7 @@ end
     b, st, g, ff = gcmc_rubtak_setup(Float64; ncounts = [3], capacities = [30], seed = 15)
     results = run_gcmc!(
         b, st, g, ff; T = 298.15, n_warmup = 20, n_production = 200, n_audit = 50, step_trans = [0.3],
-        step_rot = [0.3], fugacity = [2.0e4], exchange_prob = 0.5, seed = 16, nblocks = 5
+        step_rot = [0.3], fugacity = [2.0e4], exchange_prob = 0.5, seed = 16, nblocks = 5, cycle_length = 3
     )
     r = results[1]
     @test r.loading >= 0
@@ -154,7 +150,7 @@ end
     T = F(273.15)
     P_1atm = F(101325.0)   # f == P exactly for a genuine ideal gas
     Ns = gcmc_ideal_gas_replicas(
-        b, g, ff, P_1atm, T; capacity = 50, K = 1500, n_warmup = 50, n_production = 200, min_cycle_length = 20
+        b, g, ff, P_1atm, T; capacity = 50, K = 1500, n_warmup = 50, n_production = 200, cycle_length = 20
     )
     m, v, se_mean, se_var = ideal_gas_stats(Ns, 1.0)
     @test isapprox(m, 1.0; atol = 5 * se_mean)

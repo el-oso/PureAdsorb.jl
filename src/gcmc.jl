@@ -3,8 +3,8 @@
 # and energy once per cycle for block averaging (`docs/superpowers/specs/2026-09-27-milestone-c-gcmc.md`,
 # "Output"). Mirrors `run_nvt!`'s structure (`src/nvt.jl`) with two differences the μVT ensemble
 # forces: a cycle attempts either an NVT move or an exchange move, chosen by `exchange_prob`, and
-# the cycle length is recomputed every cycle from the LIVE occupancy rather than fixed once before
-# the loop, since N drifts here and never does in NVT.
+# a cycle is a fixed `cycle_length` move attempts, because the sampling interval must not depend on
+# the state (N fluctuates here and is constant in NVT).
 
 """
     GCMCResult{F}
@@ -115,7 +115,7 @@ end
 """
     run_gcmc!(batch::FrameworkBatch{F}, state::SystemState{F}, guest::Guest{F,N}, ff::ForceField{F};
               T, n_warmup, n_production, n_audit, step_trans, step_rot, fugacity,
-              exchange_prob = 0.5, min_cycle_length = 1, seed = 0, nblocks = 10, backend = CPU(),
+              exchange_prob = 0.5, cycle_length = 20, seed = 0, nblocks = 10, backend = CPU(),
               groupsize = DEFAULT_GROUPSIZE,
               nblocks_per_chain = default_nblocks_per_chain(F, state.nsys)) -> Vector{GCMCResult{F}}
 
@@ -128,18 +128,15 @@ Each of a cycle's move attempts is an exchange attempt with probability `exchang
 move (translation/rotation/reinsertion, drawn uniformly as in `run_nvt!`) otherwise — the SAME
 `Xoshiro(seed)` stream `run_nvt!` uses for its movetype draw, so `exchange_prob = 0` draws NOTHING
 before it (`&&`'s short-circuit skips `rand(rng_move, F)` entirely rather than drawing and
-discarding it) and reproduces `run_nvt!`'s own per-step draw sequence exactly, bit for bit. An
+discarding it) and reproduces `run_nvt!`'s own per-step draw sequence exactly, bit for bit. (Whole runs coincide when `cycle_length` equals `run_nvt!`'s cycle, the largest occupancy.) An
 exchange attempt goes through `mc_exchange!` alone, drawing its own fair insert/delete coin from
 the same stream — never `mc_insert!`/`mc_delete!` directly, since only the fair mixture is
 detailed-balanced (`src/moves.jl`'s own comment on the μVT exchange moves).
 
-A cycle's length is `max(maximum(nguests(state, n) for n in 1:nsys), min_cycle_length)`,
-recomputed from `state`'s LIVE occupancy at the start of EVERY cycle (kUPS's `LoopPropagator`
-does the same) rather than fixed once before the loop as `run_nvt!` does: `run_nvt!`'s occupancy
-never changes, so fixing it once there is exact, but N drifts under exchange, and fixing the
-length to its initial value here would bias sampling density as the chain equilibrates to a
-different loading. When `exchange_prob = 0`, occupancy never changes either, so this recomputation
-returns the same value every cycle and the two drivers' move sequences coincide exactly.
+A cycle is exactly `cycle_length` move attempts, whatever the current occupancy. The sampling
+interval must not depend on the chain state: one sample per cycle taken after a state-dependent
+number of steps over-weights some occupancies, which biases the recorded loading. (`run_nvt!` sizes
+its cycle from the occupancy because N is constant there.)
 
 `const_p`/`const_q` (the μVT exchange moves' pose-independent affine coefficients,
 `exchange_constant_coeffs(ff, batch, guest_c)`) are computed ONCE here, from the host-resident
@@ -161,7 +158,7 @@ Returns one `GCMCResult` per system.
 function run_gcmc!(
         batch::FrameworkBatch{F}, state::SystemState{F}, guest::Guest{F, N}, ff::ForceField{F};
         T, n_warmup::Integer, n_production::Integer, n_audit::Integer, step_trans, step_rot, fugacity,
-        exchange_prob::Real = 0.5, min_cycle_length::Integer = 1, seed::Integer = 0, nblocks::Integer = 10,
+        exchange_prob::Real = 0.5, cycle_length::Integer = 20, seed::Integer = 0, nblocks::Integer = 10,
         backend = CPU(), groupsize::Integer = DEFAULT_GROUPSIZE, nblocks_per_chain::Integer = default_nblocks_per_chain(F, state.nsys)
     ) where {F, N}
     require_single_species(batch, "run_gcmc!")
@@ -174,6 +171,7 @@ function run_gcmc!(
         )
     )
     n_warmup >= 0 || throw(ArgumentError("n_warmup=$n_warmup must be >= 0"))
+    cycle_length >= 1 || throw(ArgumentError("cycle_length=$cycle_length must be >= 1"))
     n_production >= 1 || throw(ArgumentError("n_production=$n_production must be >= 1"))
     n_audit >= 1 || throw(ArgumentError("n_audit=$n_audit must be >= 1"))
     0 <= exchange_prob <= 1 || throw(ArgumentError("exchange_prob=$exchange_prob must be in [0, 1]"))
@@ -270,7 +268,7 @@ function run_gcmc!(
         for n in eachindex(occ_host)
             max_occupancy[n] = max(max_occupancy[n], Int(occ_host[n]))
         end
-        nsteps = max(maximum(occ_host), Int(min_cycle_length))
+        nsteps = Int(cycle_length)
         if any_guests
             for _ in 1:nsteps
                 do_exchange = !iszero(exchange_prob) && rand(rng_move, F) < F(exchange_prob)

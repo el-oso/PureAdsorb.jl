@@ -793,22 +793,23 @@ end
 
 """
     run_gcmc!(batch, state, guests::Guests, ff; T, n_warmup, n_production, n_audit, step_trans,
-              step_rot, fugacity, exchange_prob = 0.5, min_cycle_length = 1, seed = 0, nblocks = 10,
+              step_rot, fugacity, exchange_prob = 0.5, cycle_length = 20, seed = 0, nblocks = 10,
               backend = CPU(), groupsize, nblocks_per_chain) -> Vector{MixtureGCMCResult}
 
-`run_gcmc!` for a mixture: the single-species cycle structure (a cycle is `max(total occupancy,
-min_cycle_length)` attempts, each an exchange with probability `exchange_prob` and an NVT move
+`run_gcmc!` for a mixture: the single-species cycle structure (a cycle is exactly `cycle_length`
+attempts, independent of the occupancy, each an exchange with probability `exchange_prob` and an NVT move
 otherwise) with `fugacity[s, n]` (Pa, `S x nsys`) per species and system, and a per-species loading.
 The heat of adsorption is not reported.
 """
 function run_gcmc!(
         batch::FrameworkBatch{F}, state::SystemState{F}, guests::Guests{F, N, S}, ff::ForceField{F};
         T, n_warmup::Integer, n_production::Integer, n_audit::Integer, step_trans, step_rot, fugacity,
-        exchange_prob::Real = 0.5, min_cycle_length::Integer = 1, seed::Integer = 0, nblocks::Integer = 10,
+        exchange_prob::Real = 0.5, cycle_length::Integer = 20, seed::Integer = 0, nblocks::Integer = 10,
         backend = CPU(), groupsize::Integer = DEFAULT_GROUPSIZE, nblocks_per_chain::Integer = default_nblocks_per_chain(F, state.nsys)
     ) where {F, N, S}
     check_state("run_gcmc!", state, guests, batch)
     n_warmup >= 0 || throw(ArgumentError("n_warmup=$n_warmup must be >= 0"))
+    cycle_length >= 1 || throw(ArgumentError("cycle_length=$cycle_length must be >= 1"))
     n_production >= 1 || throw(ArgumentError("n_production=$n_production must be >= 1"))
     n_audit >= 1 || throw(ArgumentError("n_audit=$n_audit must be >= 1"))
     0 <= exchange_prob <= 1 || throw(ArgumentError("exchange_prob=$exchange_prob must be in [0, 1]"))
@@ -881,7 +882,7 @@ function run_gcmc!(
         for n in eachindex(occ_host)
             max_occupancy[n] = max(max_occupancy[n], Int(occ_host[n]))
         end
-        nsteps = max(maximum(occ_host), Int(min_cycle_length))
+        nsteps = Int(cycle_length)
         if any_guests
             for _ in 1:nsteps
                 do_exchange = !iszero(exchange_prob) && rand(rng_move, F) < F(exchange_prob)

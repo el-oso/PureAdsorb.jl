@@ -56,7 +56,7 @@ fug = peng_robinson_fugacity(
 )
 kw = (;
     T = F(T_k), n_audit = 500, step_trans = fill(F(0.3), nsys), step_rot = fill(F(0.3), nsys),
-    fugacity = repeat(fug.f, 1, nsys), exchange_prob = 0.5, min_cycle_length = 20, seed, nblocks = 10, backend,
+    fugacity = repeat(fug.f, 1, nsys), exchange_prob = 0.5, cycle_length = 20, seed, nblocks = 10, backend,
 )
 # Compile every kernel before timing.
 run_gcmc!(
@@ -87,7 +87,7 @@ host = get(ENV, "PA_HOST", gethostname())
 meta = (;
     case, files = spec.files, mole_fractions = spec.y, k_ij = 0.0, pressure_pa = P_pa, temperature_k = T_k,
     fugacity_pa = fug.f, phi = fug.phi, nsys, n_warmup = n_warm, n_production = n_prod, seed, capacity,
-    exchange_prob = 0.5, min_cycle_length = 20, ewald_cutoff_A = 12.0, ewald_precision = 1.0e-6,
+    exchange_prob = 0.5, cycle_length = 20, ewald_cutoff_A = 12.0, ewald_precision = 1.0e-6,
     backend = backend_name, precision = string(F), gpu, host, julia = string(VERSION), commit, date = string(now()),
 )
 out = (;

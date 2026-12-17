@@ -250,11 +250,9 @@ structure, with two differences the μVT ensemble forces. First, each move attem
 attempt with probability `exchange_prob` and an NVT move otherwise, both drawn from the SAME
 `Xoshiro(seed)` stream `run_nvt!` uses for its own movetype draw — `exchange_prob=0` reproduces
 `run_nvt!`'s exact draw sequence bit for bit, which is what lets `run_gcmc!` reduce to `run_nvt!`
-for a fixed seed. Second, a cycle's length (the number of move attempts per cycle) is recomputed
-from `state`'s LIVE occupancy at the START OF EVERY CYCLE, rather than fixed once before the loop
-as `run_nvt!` does: `run_nvt!`'s occupancy never changes, so fixing it once there is exact, but
-occupancy drifts under exchange, and a length fixed to its initial value would bias sampling
-density as the chain equilibrates toward a different loading. `run_gcmc!` reports, per system, the
+for a fixed seed. Second, a cycle is exactly `cycle_length` move attempts, whatever the occupancy: the sampling
+interval must not depend on the chain state, or the recorded loading is biased. `run_nvt!` sizes its cycle
+from the occupancy because that never changes there. `run_gcmc!` reports, per system, the
 production-average loading and energy (block-averaged over cycles, `block_mean_sem`) and the
 fluctuation heat of adsorption `q_st` (`fluctuation_qst`, `docs/src/theory.md`'s own derivation),
 together with `max_occupancy` against `capacity` — the diagnostic "Capacity and truncation" above

@@ -68,7 +68,7 @@ t_run = @elapsed begin
     global iso = run_isotherm!(
         sc, ff, g, ewald; T, pressures, nreplicas, capacity, n_warmup, n_production,
         n_audit = n_warmup + n_production + 1, step_trans = F(1.0), step_rot = F(0.0), exchange_prob = 0.8,
-        min_cycle_length = 20, seed = 42, nblocks = 10, backend
+        cycle_length = 20, seed = 42, nblocks = 10, backend
     )
 end
 println("t_run (GCMC, nsys=$nsys, $(n_warmup + n_production) cycles) = $(round(t_run; digits = 1)) s")

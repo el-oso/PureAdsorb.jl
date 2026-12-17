@@ -54,7 +54,7 @@
     function gcmc_widom_by_occupancy(
             batch::PureAdsorb.FrameworkBatch{F}, state::PureAdsorb.SystemState{F}, guest::PureAdsorb.Guest{F, N}, ff::PureAdsorb.ForceField{F};
             T, n_warmup::Integer, n_production::Integer, n_widom_per_cycle::Integer, step_trans, step_rot, fugacity,
-            exchange_prob::Real = 0.5, min_cycle_length::Integer = 1, seed::Integer = 0, widom_seed::Integer = seed + 1_000_003,
+            exchange_prob::Real = 0.5, cycle_length::Integer = 1, seed::Integer = 0, widom_seed::Integer = seed + 1_000_003,
             backend = CPU(), groupsize::Integer = PureAdsorb.DEFAULT_GROUPSIZE, nblocks_per_chain::Integer = 1,
             maxN::Integer = 40, nblocks::Integer = 10
         ) where {F, N}
@@ -95,7 +95,7 @@
 
         function run_cycle!(block_idx::Union{Nothing, Int})
             copyto!(occ_host, dst.occupancy)
-            nsteps = max(maximum(occ_host), Int(min_cycle_length))
+            nsteps = Int(cycle_length)
             for _ in 1:nsteps
                 do_exchange = !iszero(exchange_prob) && rand(rng_move, F) < F(exchange_prob)
                 if do_exchange

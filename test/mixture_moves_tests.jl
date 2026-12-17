@@ -122,7 +122,7 @@ end
     f = peng_robinson_fugacity(5.0e3, 298.15, co2).f
     kw = (;
         T = 298.15, n_warmup = 150, n_production = 400, n_audit = 25, step_trans = fill(0.3, nsys), step_rot = fill(0.1, nsys),
-        min_cycle_length = 10,
+        cycle_length = 10,
     )
 
     b1 = FrameworkBatch(fill(sc, nsys), ff, co2, ewald; fullk = true)
@@ -152,7 +152,7 @@ end
     ).f
     res = run_gcmc!(
         b, st, gs, ff; T = 298.15, n_warmup = 100, n_production = 300, n_audit = 10, step_trans = [0.3, 0.3], step_rot = [0.1, 0.1],
-        fugacity = repeat(f, 1, 2), seed = 8, min_cycle_length = 15
+        fugacity = repeat(f, 1, 2), seed = 8, cycle_length = 15
     )
     @test all(r -> all(>(0), r.loading), res)    # both species adsorb
     for n in 1:2
@@ -189,7 +189,7 @@ end
     f = peng_robinson_fugacity(1.0e5, 298.15, g)
     res = run_gcmc!(
         b, st, g, ff; T = 298.15, n_warmup = 10, n_production = 20, n_audit = 5, step_trans = [0.3, 0.3], step_rot = [0.1, 0.1],
-        fugacity = [f.f, f.f], seed = 11, min_cycle_length = 10
+        fugacity = [f.f, f.f], seed = 11, cycle_length = 10
     )
     @test res[1].loading == 5.95 && res[1].max_occupancy == 8
     @test res[1].energy ≈ -1.0972364344530157 rtol = 1.0e-10

@@ -46,7 +46,7 @@ b = FrameworkBatch(fill(sc, nsys), ff, gs, ewald)
 st = SystemState(b, gs, zeros(Int, 2, nsys), ff; T = T_k, seed, capacities = fill(100, nsys))
 res = run_gcmc!(
     b, st, gs, ff; T = T_k, n_warmup = n_warm, n_production = n_prod, n_audit = 500, step_trans = fill(0.3, nsys),
-    step_rot = fill(0.3, nsys), fugacity = repeat(fug.f, 1, nsys), exchange_prob = 0.5, min_cycle_length = 20, seed,
+    step_rot = fill(0.3, nsys), fugacity = repeat(fug.f, 1, nsys), exchange_prob = 0.5, cycle_length = 20, seed,
     nblocks = 10, backend
 )
 

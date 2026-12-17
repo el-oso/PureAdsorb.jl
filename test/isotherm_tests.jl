@@ -79,14 +79,12 @@ end
     T = F(273.15)
     kT = F(PureAdsorb.KB * 273.15)
     pressures = F[5.0e4, 1.01325e5, 2.0e5]   # <N> = PV/kT: 0.49, 1.0, 1.97 respectively
-    # `min_cycle_length = 30`, well above the target loading (`ideal_gas_tests.jl`'s/`gcmc_tests.jl`'s
-    # own convention for a low-loading GCMC test): without it, a cycle's length is recomputed from
-    # the live occupancy, which stays near 1-2 here, so each cycle would attempt only 1-2 moves and
-    # decorrelate far too slowly for `nblocks`-block averaging to see independent samples.
+    # `cycle_length = 30`, well above the target loading, so each cycle attempts enough moves to
+    # decorrelate successive samples for `nblocks`-block averaging.
     iso = run_isotherm!(
         fw, ff, g, EwaldParams(cutoff = F(8), precision = F(1.0e-6)); T, pressures, nreplicas = 400,
         capacity = 40, n_warmup = 200, n_production = 500, n_audit = 701, step_trans = F(0.3), step_rot = F(0.3),
-        exchange_prob = 1.0, seed = 7, min_cycle_length = 30
+        exchange_prob = 1.0, seed = 7, cycle_length = 30
     )
     @test iso.pressure == pressures
     @test iso.nreplicas == 400

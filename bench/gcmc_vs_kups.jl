@@ -29,7 +29,7 @@ capacity = 300  # >6x the ~40-50 loading Henry's law + the ideal-gas anchor pred
 st = SystemState(b, g, [0], ff; T, seed = 42, capacities = [capacity])
 results = run_gcmc!(
     b, st, g, ff; T, n_warmup = 1000, n_production = 10_000, n_audit = 500, step_trans = [0.3],
-    step_rot = [0.3], fugacity = [fug.f], exchange_prob = 1.0, min_cycle_length = 20, seed = 42, nblocks = 10
+    step_rot = [0.3], fugacity = [fug.f], exchange_prob = 1.0, cycle_length = 20, seed = 42, nblocks = 10
 )
 r = results[1]
 println(
@@ -71,7 +71,7 @@ out = (;
         energy_eV = (; mean = r.energy, sem = r.energy_err, nblocks = 10),
         q_st_eV = (; mean = r.q_st, sem = r.q_st_err, corr_UN = r.corr_UN),
         max_occupancy = r.max_occupancy, capacity = r.capacity,
-        n_warmup_cycles = 1000, n_production_cycles = 10_000, min_cycle_length = 20,
+        n_warmup_cycles = 1000, n_production_cycles = 10_000, cycle_length = 20,
         exchange_prob = 1.0, seed = 42, backend = "cpu",
     ),
     kups = (;
@@ -92,7 +92,7 @@ out = (;
             "cutoff 12 A, Ewald precision 1e-6, pressure=1e4 Pa (yaml comment says '10 bar', wrong: this " *
             "is 0.1 bar, matched literally), 100% exchange (translation/rotation/reinsertion are 0; " *
             "exchange_prob unset there defaults to 0.5, the only nonzero weight), num_warmup_cycles=1000, " *
-            "num_cycles=10000, min_cycle_length=20, seed=42",
+            "num_cycles=10000, cycle_length=20, seed=42",
         fugacity_pa = fug.f, fugacity_coefficient_phi = fug.phi,
         note_fugacity = "phi~0.9995 at this pressure: this comparison does not exercise the equation-of-" *
             "state path beyond a 0.05% correction; ideal_gas_tests.jl's CO2-at-5-MPa case validates that " *

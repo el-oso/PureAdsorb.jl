@@ -65,7 +65,7 @@ end
 """
     run_isotherm!(fw::Framework{F}, ff::ForceField{F}, guest::Guest{F,N}, ewald::EwaldParams{F};
                  T, pressures, nreplicas, capacity, n_warmup, n_production, n_audit, step_trans,
-                 step_rot, exchange_prob = 0.5, min_cycle_length = 1, seed = 0, nblocks = 10, backend = CPU(),
+                 step_rot, exchange_prob = 0.5, cycle_length = 20, seed = 0, nblocks = 10, backend = CPU(),
                  groupsize = DEFAULT_GROUPSIZE,
                  nblocks_per_chain = default_nblocks_per_chain(F, length(pressures)*nreplicas)) -> IsothermResult{F}
 
@@ -105,7 +105,7 @@ function run_isotherm!(
         fw::Framework{F}, ff::ForceField{F}, guest::Guest{F, N}, ewald::EwaldParams{F};
         T, pressures::AbstractVector, nreplicas::Integer, capacity::Integer,
         n_warmup::Integer, n_production::Integer, n_audit::Integer, step_trans::Real, step_rot::Real,
-        exchange_prob::Real = 0.5, min_cycle_length::Integer = 1, seed::Integer = 0, nblocks::Integer = 10,
+        exchange_prob::Real = 0.5, cycle_length::Integer = 20, seed::Integer = 0, nblocks::Integer = 10,
         backend = CPU(), groupsize::Integer = DEFAULT_GROUPSIZE,
         nblocks_per_chain::Integer = default_nblocks_per_chain(F, length(pressures) * nreplicas)
     ) where {F, N}
@@ -127,7 +127,7 @@ function run_isotherm!(
 
     results = run_gcmc!(
         batch, state, guest, ff; T = Tk, n_warmup, n_production, n_audit, step_trans = fill(F(step_trans), nsys),
-        step_rot = fill(F(step_rot), nsys), fugacity, exchange_prob, min_cycle_length, seed, nblocks, backend,
+        step_rot = fill(F(step_rot), nsys), fugacity, exchange_prob, cycle_length, seed, nblocks, backend,
         groupsize, nblocks_per_chain
     )
 

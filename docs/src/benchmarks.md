@@ -1,34 +1,79 @@
 # Benchmarks
 
 PureAdsorb against [kUPS](https://github.com/cusp-ai-oss/kups) on the same GPU, followed by
-PureAdsorb on other hardware. Numbers below are computed from the committed JSON files in
-`bench/results/`; nothing here is re-measured for this page.
+PureAdsorb on other hardware. Numbers below are computed from the committed JSON and TSV files
+in `bench/results/`; nothing here is re-measured for this page.
 
-## Widom insertion rate, RTX 4070 12 GB
+## Widom insertion rate vs kUPS v1.1.0, RTX 4070 12 GB
 
-RUBTAK 3×3×3 + CO2, LJ 12 Å / Ewald 12 Å cutoffs, Ewald precision 1e-6 — the same case, same
-host CIF, force field and guest files (byte-identical to kUPS's own examples) on both codes, run
-on the same card (host `neuromancer4070`, a USB4 eGPU enclosure).
+RUBTAK 3×3×3 + CO2, LJ 12 Å / Ewald 12 Å cutoffs, Ewald precision 1e-6, Float64, run on the
+same card (host `neuromancer4070`, a USB4 eGPU enclosure) with the same host CIF, force field
+and guest files. PureAdsorb reads the files copied from kUPS commit `e183c9a`; kUPS v1.1.0 rewrote them with explicit units, and every numerical value is unchanged (all 215 force-field entries compared; `RUBTAK.cif` is identical). kUPS is v1.1.0 (commit `7bbe7f7`, JAX
+0.10.0); PureAdsorb is commit `e85ca1e`.
 
-| Code | Precision | Frameworks | Marginal rate (insertions/s) | Ratio to kUPS |
+At kUPS's fastest setting on this card (8 frameworks, one cycle, which is also the largest
+batch it ran here), PureAdsorb's Float64 marginal rate is about 26× kUPS's: 263,677 vs 10,271
+insertions/s. Across the four setups measured the ratio is 26× to 123×:
+
+| Setup | kUPS v1.1.0 (insertions/s) | PureAdsorb (insertions/s) | Ratio |
+|---|---|---|---|
+| 8 frameworks, single cycle | 10,271 | 263,677 | 26× |
+| 8 frameworks, kUPS example shape | 7,799 | 267,432 | 34× |
+| 1 framework, single cycle | 3,019 | 261,769 | 87× |
+| 1 framework, kUPS example shape | 2,058 | 253,293 | 123× |
+
+"Single cycle" runs all insertions as one kUPS cycle (`num_cycles = 1`), which is kUPS's
+fastest layout for this workload and is the 26× headline. "kUPS example shape" uses 10
+insertions per system per cycle with many cycles, like kUPS's own example configuration, but
+with `num_displacements_per_cycle = 0`; kUPS's example uses 20 displacements per cycle, so these
+runs omit that work and do not reproduce the example's full cost. The single-cycle and
+example-shape rows use different total-insertion grids (see Caveats).
+
+Rate is 1/slope of an ordinary least squares fit of median time against total insertions over
+three points (see Method). kUPS times are whole-process wall time; PureAdsorb times are warm
+in-process samples. The raw kUPS times are in
+`bench/results/verify_20261215/results.tsv`; PureAdsorb's are the
+`pureadsorb_widom_headtohead_*_20261215_e85ca1e.json` files.
+
+### Caveats
+
+- Replicates differ by point. The first kUPS run (1 framework, `nsys = 1` and `4`, single
+  cycle; `kups_widom_timing_neuromancer4070_f64_20261215.json`) used 5 repetitions per point.
+  The verification runs used 3 repetitions per kUPS point, except 1 at the 10^6-insertion point
+  of the same-day A/B comparison (both versions), and 1 repetition per PureAdsorb point. Where a point was measured twice,
+  the two agree within 2%. The 5-repetition fit for 1 framework gives 3,018 insertions/s,
+  against 3,019 from the 3-repetition verification run.
+- The example-shape rows contain no displacement moves (see above).
+- On the 1-framework single-cycle case, kUPS v1.1.0 is about 16% slower than kUPS at commit
+  `e183c9a`, measured alternately on the same day: 3,019 vs 3,579 insertions/s. The cause was
+  not investigated. The September run of `e183c9a` gave 3,589 insertions/s.
+- 8 frameworks is the largest batch run against v1.1.0 here. The 8-system memory ceiling
+  quoted in the Memory section was measured against `e183c9a`; a 16-system run against v1.1.0
+  was not made.
+- PureAdsorb's rate barely depends on the batch size (261,769 at 1 framework and 263,677 at 8
+  in the single-cycle setup), so the 1-framework ratios mostly reflect kUPS's lower rate at
+  small batch sizes.
+
+### Earlier measurement, kUPS `e183c9a`
+
+The same comparison with kUPS at commit `e183c9a` and PureAdsorb at `b26cb8a` (September
+2026, same card), single cycle:
+
+| Code | Precision | Frameworks | Marginal rate (insertions/s) | Ratio to kUPS `e183c9a` |
 |---|---|---|---|---|
-| kUPS | Float64 | 1 | 3,589 | 1.0× |
-| kUPS | Float64 | 8 | 10,942 | — (kUPS's own best batch on this card) |
+| kUPS `e183c9a` | Float64 | 1 | 3,589 | 1.0× |
+| kUPS `e183c9a` | Float64 | 8 | 10,942 | — (its best batch on this card) |
 | PureAdsorb | Float64 | 1 | 263,818 | 73.5× |
 | PureAdsorb | Float64 | 8 | 263,169 | 24.1× |
 | PureAdsorb | Float64 | 64 | 263,806 | 24.1× (vs. kUPS's 8-fw row) |
 | PureAdsorb | Float32 | 1 | 3,812,315 | 1,062.2× (reference; kUPS has no Float32 mode) |
 | PureAdsorb | Float32 | 64 | 3,799,434 | 1,058.6× (reference) |
 
-PureAdsorb's Float64 marginal rate is 73.5× kUPS's at one framework each — the literal,
-same-batch-size comparison — and 24.1× kUPS's own best batch on this card (8 frameworks, its
-memory ceiling; PureAdsorb's rate barely depends on the batch size, so its 8-fw and 64-fw rows
-agree to within 0.3%). Both ratios come from the same two codes on the same card; the smaller,
-fairer number is reported alongside the larger one, not in its place. kUPS forces
-`jax_enable_x64` and has no Float32 mode for this workload, so the Float32 rows have no kUPS
-counterpart; they are compared against kUPS's Float64 rate at 1 framework for reference only.
+kUPS forces `jax_enable_x64` and has no Float32 mode for this workload, so the Float32 rows
+have no kUPS counterpart; they are compared against kUPS's Float64 rate at 1 framework for
+reference only. The figure below plots this earlier measurement.
 
-![Widom marginal insertion rate: PureAdsorb vs kUPS](assets/widom_vs_kups.png)
+![Widom marginal insertion rate, kUPS e183c9a and PureAdsorb b26cb8a](assets/widom_vs_kups.png)
 
 ## Widom insertion rate, other hardware
 
@@ -37,7 +82,7 @@ The same case and source revision (`src/` is unchanged across the commits below,
 these, so the ratio column crosses machines and is not a like-for-like comparison of the two
 codes.
 
-| Code | Precision | Frameworks | Marginal rate (insertions/s) | Ratio to kUPS (RTX 4070, 1 fw) |
+| Code | Precision | Frameworks | Marginal rate (insertions/s) | Ratio to kUPS `e183c9a` (RTX 4070, 1 fw) |
 |---|---|---|---|---|
 | PureAdsorb (R9700, ROCm) | Float64 | 1 | 270,794 | 75.4× |
 | PureAdsorb (R9700, ROCm) | Float64 | 64 | 269,620 | 75.1× |
@@ -95,7 +140,7 @@ Both codes run on the same RTX 4070 (host `neuromancer4070`), but kUPS times its
 between them directly. Instead, for each `nsys`, `t = intercept + ninsert / rate` is fit by
 ordinary least squares over the median time at each `ninsert`, and the fitted `rate` is
 compared; the intercept absorbs kUPS's per-process startup cost, which PureAdsorb's warm
-in-process timing never pays. kUPS and PureAdsorb are timed in an interleaved run on this
+in-process timing never pays. The v1.1.0 comparison above runs the two codes in separate blocks on the same day. The `e183c9a` comparison is an interleaved run on this
 machine (kUPS at commit `e183c9a`, PureAdsorb at commit `b26cb8a`), alternating a kUPS block
 with a PureAdsorb block at each `(nsys, ninsert)` point so neither code is measured entirely
 cold or entirely GPU-warmed relative to the other. The other-hardware numbers use the same fit
@@ -132,7 +177,7 @@ attributed to any one of those candidates.
 
 | Code | Fixed cost per process (s) | What it includes |
 |---|---|---|
-| kUPS | 17.2-20.5 (regression intercept above) | interpreter startup, JIT compilation |
+| kUPS `e183c9a` | 17.2-20.5 (regression intercept of the September run) | interpreter startup, JIT compilation |
 | PureAdsorb (CUDA) | 16.18 (median of 3 whole-process runs) | Julia startup, package load, kernel compilation, one warm sample |
 
 PureAdsorb's fixed cost is `bench/results/pureadsorb_widom_processcost_neuromancer4070_f64_20260926.json`,
@@ -274,8 +319,8 @@ kUPS's own GCMC case fails at 16: `bench/gpu/gcmc_memory_bench.jl`,
 ## Reproducing
 
 ```bash
-# kUPS timing (needs a kUPS checkout outside this repo, at commit e183c9a)
-PA_HOST=neuromancer4070 bench/run_headtohead.sh
+# kUPS v1.1.0 timing (needs a kUPS checkout outside this repo at commit 7bbe7f7, tag v1.1.0)
+KUPS=~/src/kups-v1.1.0 PA_HOST=neuromancer4070 bench/run_headtohead.sh
 
 # PureAdsorb, at the current commit
 julia --project=bench/gpu -e 'using Pkg; Pkg.instantiate()'
@@ -299,7 +344,7 @@ PA_PLOT_OUT=docs/src/assets/widom_vs_kups.png julia --project=bench bench/plot_h
 PA_HOST=neuromancer4070 PA_BACKEND=cuda PA_PRECISION=f64 julia --project=bench/gpu bench/mc_step_bench.jl
 PA_HOST=neuromancer4070 PA_BACKEND=cuda PA_PRECISION=f32 julia --project=bench/gpu bench/mc_step_bench.jl
 
-# NVT reference, kUPS (needs a kUPS checkout outside this repo, at commit e183c9a)
+# NVT reference, kUPS (needs a kUPS checkout outside this repo, at commit e183c9a, the version these sections were measured against)
 KUPS=~/src/kups PA_HOST=neuromancer4070 bench/run_kups_nvt.sh timing
 KUPS=~/src/kups PA_HOST=neuromancer4070 bench/run_kups_nvt.sh nscale
 
@@ -311,7 +356,7 @@ PA_PLOT_OUT=docs/src/assets/nvt_vs_kups.png julia --project=bench bench/plot_nvt
 PA_HOST=neuromancer4070 PA_BACKEND=cuda PA_PRECISION=f64 PA_NSYS_LIST="1,8" julia --project=bench/gpu bench/gpu/exchange_workgroup_bench.jl
 PA_HOST=neuromancer4070 PA_BACKEND=cuda PA_PRECISION=f32 PA_NSYS_LIST="1,8" julia --project=bench/gpu bench/gpu/exchange_workgroup_bench.jl
 
-# kUPS GCMC memory ceiling (needs a kUPS checkout outside this repo, at commit e183c9a)
+# kUPS GCMC memory ceiling (needs a kUPS checkout outside this repo, at commit e183c9a, the version these sections were measured against)
 KUPS=~/src/kups PA_HOST=neuromancer4070 bench/run_kups_gcmc.sh nscale 200 64
 
 # PureAdsorb's own per-system GCMC memory footprint (no GPU needed)

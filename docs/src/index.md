@@ -15,7 +15,8 @@ sweeps a batch of pressure points and replicas in one call, reporting loading, e
 fluctuation isosteric heat of adsorption against pressure.
 
 PureAdsorb reproduces the conventions of [kUPS](https://github.com/cusp-ai-oss/kups)
-(commit `e183c9a`), CuspAI's Widom/Monte Carlo engine, so results from the two codes compare
+(kUPS v1.1.0, commit `7bbe7f7`, for the timings; commit `e183c9a` for the RUBTAK + CO2 reference
+values, where the two versions are labeled), CuspAI's Widom/Monte Carlo engine, so results from the two codes compare
 directly: the same energy decomposition, the same Ewald parameter selection, and the same
 input file formats. See [Validation](validation.md) for the cross-code comparison.
 

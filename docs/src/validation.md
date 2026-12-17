@@ -43,7 +43,7 @@ agreement to the last bit rather than a statistical tolerance.
 
 RUBTAK 3×3×3, CO2, 298.15 K, 12 Å real-space and Ewald cutoffs, Ewald precision 1e-6, one
 million insertions, seed 42, 20 blocks. The host CIF, force field and guest YAML files are
-copied unchanged (byte-identical) from kUPS's own examples (`data/NOTICE`).
+copied unchanged (byte-identical) from kUPS's own examples at commit `e183c9a` (`data/NOTICE`). kUPS v1.1.0 states the same values with explicit units.
 
 | Quantity | PureAdsorb | kUPS | Combined SE | Deviation |
 |---|---|---|---|---|
@@ -53,13 +53,25 @@ copied unchanged (byte-identical) from kUPS's own examples (`data/NOTICE`).
 
 PureAdsorb's numbers above come from running the exact case the package's own `:slow`-tagged
 reference test runs; kUPS's are `test/reference/rubtak_co2_kups.json` (kUPS commit
-`e183c9aae820b8c98333f8f9ac27a7ac9cfa213d`, RTX 3050, driver 615.71.09).
+`e183c9aae820b8c98333f8f9ac27a7ac9cfa213d`, RTX 3050, driver 615.71.09). The kUPS rows of this table are from `e183c9a`, not v1.1.0; see the note below.
 
 All three quantities agree within about 1.4 combined standard errors. Because all three are
 computed from the same set of insertions in each code, their deviations from each other are
 correlated rather than independent draws — a single set of Widom samples that happens to run
 slightly high or low in one code moves μ_ex, K_H and q_st together. The reference test's
 acceptance criterion is 3 combined standard errors, so this run passes with room to spare.
+
+**Agreement with kUPS v1.1.0.** The same case was re-run with kUPS v1.1.0 (commit `7bbe7f7`,
+JAX 0.10.0, RTX 4070): 1000 cycles × 1000 insertions (1,000,000 insertions, `n_samples =
+1,000,000` in the HDF5 output), 250 blocks, seed 42
+(`bench/results/verify_20261215/t1b_kups.log`). It gives μ_ex = −0.14291 ± 0.00021 eV,
+K_H = 6.229e8 ± 5.1e6 Å³/eV and q_st = 0.26214 ± 0.00030 eV. The PureAdsorb means in the table
+above (−0.1436470 eV, 6.410616e8 Å³/eV, 0.2629071 eV; 20 blocks, standard errors in the table) differ
+from these by 2.4, 2.4 and 1.9 combined standard errors (μ_ex, K_H, q_st), using each run's own
+block-averaging standard error. That is inside the 3-standard-error acceptance criterion but
+larger than the 1.3 to 1.4 found against `e183c9a`. kUPS v1.1.0 gives a smaller |μ_ex|, K_H and
+q_st than PureAdsorb. The cause was not investigated. Not checked:
+more than one kUPS seed, and whether the two codes use the same Boltzmann constant value.
 
 ## Milestone B (NVT) validation ladder
 

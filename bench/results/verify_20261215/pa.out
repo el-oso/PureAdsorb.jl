@@ -1,0 +1,37 @@
+BUSY[1:10000]=
+FrameworkBatch construction (RUBTAK 3x3x3, 1 framework): 0.15891258500000002 s
+nsys=1 ninsert=10000 median=0.126530004 s ips=79032.63798205522
+wrote /home/el_oso/src/PureAdsorb.jl-kups110/bench/results/pureadsorb_widom_headtohead_neuromancer4070_f64_nsys1_ninsert10000_20261215_e85ca1e.json
+BUSY[1:50000]=
+FrameworkBatch construction (RUBTAK 3x3x3, 1 framework): 0.16303557300000002 s
+nsys=1 ninsert=50000 median=0.24907645700000003 s ips=200741.573901543
+wrote /home/el_oso/src/PureAdsorb.jl-kups110/bench/results/pureadsorb_widom_headtohead_neuromancer4070_f64_nsys1_ninsert50000_20261215_e85ca1e.json
+BUSY[1:200000]=
+FrameworkBatch construction (RUBTAK 3x3x3, 1 framework): 0.15815848000000002 s
+nsys=1 ninsert=200000 median=0.8652040310000001 s ips=231159.3483549084
+wrote /home/el_oso/src/PureAdsorb.jl-kups110/bench/results/pureadsorb_widom_headtohead_neuromancer4070_f64_nsys1_ninsert200000_20261215_e85ca1e.json
+BUSY[8:10000]=
+FrameworkBatch construction (RUBTAK 3x3x3, 1 framework): 0.15953572700000002 s
+nsys=8 ninsert=10000 median=0.124804047 s ips=80125.6068242723
+wrote /home/el_oso/src/PureAdsorb.jl-kups110/bench/results/pureadsorb_widom_headtohead_neuromancer4070_f64_nsys8_ninsert10000_20261215_e85ca1e.json
+BUSY[8:100000]=
+FrameworkBatch construction (RUBTAK 3x3x3, 1 framework): 0.159905131 s
+nsys=8 ninsert=100000 median=0.374880264 s ips=266751.83946199954
+wrote /home/el_oso/src/PureAdsorb.jl-kups110/bench/results/pureadsorb_widom_headtohead_neuromancer4070_f64_nsys8_ninsert100000_20261215_e85ca1e.json
+BUSY[8:1000000]=
+FrameworkBatch construction (RUBTAK 3x3x3, 1 framework): 0.15866470100000002 s
+nsys=8 ninsert=1000000 median=3.840295659 s ips=260396.61755115923
+wrote /home/el_oso/src/PureAdsorb.jl-kups110/bench/results/pureadsorb_widom_headtohead_neuromancer4070_f64_nsys8_ninsert1000000_20261215_e85ca1e.json
+BUSY[8:80000]=
+FrameworkBatch construction (RUBTAK 3x3x3, 1 framework): 0.157261849 s
+nsys=8 ninsert=80000 median=0.37391722800000005 s ips=213951.09401057067
+wrote /home/el_oso/src/PureAdsorb.jl-kups110/bench/results/pureadsorb_widom_headtohead_neuromancer4070_f64_nsys8_ninsert80000_20261215_e85ca1e.json
+BUSY[8:400000]=
+FrameworkBatch construction (RUBTAK 3x3x3, 1 framework): 0.15712630900000002 s
+nsys=8 ninsert=400000 median=1.61087782 s ips=248311.81796270557
+wrote /home/el_oso/src/PureAdsorb.jl-kups110/bench/results/pureadsorb_widom_headtohead_neuromancer4070_f64_nsys8_ninsert400000_20261215_e85ca1e.json
+BUSY[8:1600000]=
+FrameworkBatch construction (RUBTAK 3x3x3, 1 framework): 0.158196048 s
+nsys=8 ninsert=1600000 median=6.070671564 s ips=263562.27365160745
+wrote /home/el_oso/src/PureAdsorb.jl-kups110/bench/results/pureadsorb_widom_headtohead_neuromancer4070_f64_nsys8_ninsert1600000_20261215_e85ca1e.json
+PADONE

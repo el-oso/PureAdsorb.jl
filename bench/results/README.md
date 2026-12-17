@@ -1303,3 +1303,25 @@ at nsys=16, treated as the whole 16-system batch per the existing Widom "Memory"
 "the batched-state allocation itself doubles with `nsys`" finding): roughly 13.18 GiB / 16 ≈ 885
 MB/system for kUPS, against 120.1 KiB/system (Float64) for PureAdsorb — about 7,200× less. File:
 `pureadsorb_gcmc_memory_neuromancer_20260927_9917bf5.json`.
+
+## kUPS v1.1.0 head-to-head (2026-12-15)
+
+RTX 4070 12 GB eGPU (`neuromancer4070`), Float64, kUPS v1.1.0 (commit `7bbe7f7`, JAX 0.10.0)
+against PureAdsorb `e85ca1e`. Rate is 1/slope of an OLS fit of median time against total
+insertions over three points. The summary table is in `docs/src/benchmarks.md`.
+
+- `kups_widom_timing_neuromancer4070_f64_20261215.json`: kUPS v1.1.0, single cycle, `nsys` 1
+  and 4, 10^4/10^5/10^6 insertions, 5 repetitions per point.
+- `pureadsorb_widom_headtohead_neuromancer4070_f64_nsys{1,4,8}_ninsert*_20261215_e85ca1e.json`:
+  one `(nsys, ninsert)` point per file, warm in-process samples; the `times_s` array holds 5
+  repetitions in some files and 1 in others. The `nsys = 1` single-cycle fit uses
+  10^4/10^5/10^6 insertions; the `nsys = 1` example-shape fit uses 10^4/5·10^4/2·10^5;
+  `nsys = 8` single cycle uses 10^4/10^5/10^6 and `nsys = 8` example shape uses
+  8·10^4/4·10^5/1.6·10^6. The `nsys = 4` files accompany the 5-repetition kUPS file.
+  system per cycle, total insertions, repetition, seconds, exit status). Setups: `multi` (10
+  insertions/system/cycle, example shape), `onecyc` (`nsys = 8`, one cycle), `ab_old`/`ab_new`
+  (kUPS `e183c9a` vs v1.1.0, `nsys = 1`, one cycle, alternating).
+- `verify_20261215/logs/`: per-run kUPS output, named `<setup>_n<nsys>_c<cycles>_p<per cycle>_r<rep>.log`.
+- `verify_20261215/pa.out`: PureAdsorb benchmark output for the `e85ca1e` points.
+- `verify_20261215/t1b_kups.log`, `t1b_kups.h5`: kUPS v1.1.0 Widom run at 10^6 insertions
+  (250 blocks, seed 42) used for the physics-agreement note in `docs/src/validation.md`.

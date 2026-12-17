@@ -15,3 +15,8 @@ timings in `bench/results/` were produced, from a kUPS checkout outside this rep
 script is called by PureAdsorb or by any test. The head-to-head batches at kUPS's own memory
 ceiling, not 64 (`nsys = 4` on the RTX 3050, `nsys = 8` on the RTX 4070): see
 `bench/results/README.md` for why.
+
+`run_kups_mixture.sh` runs kUPS on the binary cases in `kups_mixture_*_rubtak.yaml` (loading and
+energy, and the cycle-time fit behind the binary GCMC throughput comparison); `gpu/mixture_gcmc.jl`,
+`gpu/mixture_henry.jl` and `gpu/mixture_gcmc_bench.jl` are the PureAdsorb sides, and
+`mixture_vs_kups.jl` compares the two. Results are in `results/`.

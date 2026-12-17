@@ -1,0 +1,34 @@
+# kUPS reference run for the CO2/N2 15/85 binary GCMC in RUBTAK 3x3x3 at 298.15 K and 1 bar total
+# pressure, matched to bench/gpu/mixture_gcmc.jl. Every input is a file shipped with kUPS v1.1.0
+# (examples/adsorbate/{co2.yaml,n2.yaml}, examples/lennard_jones/trappe.yaml, examples/host/RUBTAK.cif); the
+# composition, the pressure and the zero binary interaction parameters are the only values chosen
+# here. Cutoffs, Ewald precision, seed and cycle counts follow examples/mcmc_rigid.yaml and the
+# single-species GCMC comparison; the move weights are kUPS's defaults. Input files are referenced
+# by absolute path under kUPS's own examples directory: nanoargs resolves !import relative to this
+# file's directory and cif_file relative to the process's working directory.
+adsorbates:
+  - !import ["/home/el_oso/src/kups-v1.1.0/examples/adsorbate/co2.yaml"]
+  - !import ["/home/el_oso/src/kups-v1.1.0/examples/adsorbate/n2.yaml"]
+
+hosts:
+  - cif_file: /home/el_oso/src/kups-v1.1.0/examples/host/RUBTAK.cif
+    pressure: "100000 Pa"
+    temperature: "298.15 K"
+    init_adsorbates: [0, 0]
+    adsorbate_composition: [0.15, 0.85]
+    adsorbate_interaction: [[0.0, 0.0], [0.0, 0.0]]
+    blocking_spheres: [[], []]
+    cell_replication: 3
+
+lj: !import ["/home/el_oso/src/kups-v1.1.0/examples/lennard_jones/trappe.yaml"]
+
+ewald:
+  real_cutoff: "12.0 angstrom"
+  precision: 1.e-6
+
+run:
+  out_file: kups_mixture_co2_n2_rubtak.h5
+  num_cycles: 10000
+  num_warmup_cycles: 1000
+  min_cycle_length: 20
+  seed: 42

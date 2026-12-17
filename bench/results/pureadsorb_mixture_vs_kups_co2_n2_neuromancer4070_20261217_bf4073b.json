@@ -1,0 +1,46 @@
+{
+  "meta": {
+    "case": "co2_n2",
+    "pureadsorb_commit": "bf4073b",
+    "kups_commit": "7bbe7f798e92763236836735a86d8bc116af8f21",
+    "pureadsorb_file": "pureadsorb_mixture_co2_n2_neuromancer4070_cuda_float64_20261217_bf4073b.json",
+    "kups_files": [
+      "kups_mixture_co2_n2_neuromancer4070_f64_20261217.json",
+      "kups_mixture_co2_n2_neuromancer4070_f64_20261217_seed1.json",
+      "kups_mixture_co2_n2_neuromancer4070_f64_20261217_seed2.json",
+      "kups_mixture_co2_n2_neuromancer4070_f64_20261217_seed3.json",
+      "kups_mixture_co2_n2_neuromancer4070_f64_20261217_seed4.json"
+    ],
+    "kups_runs": 5,
+    "host": "neuromancer4070"
+  },
+  "rows": [
+    {
+      "quantity": "loading co2",
+      "pureadsorb": 42.6471875,
+      "pureadsorb_sem": 0.3693245834412161,
+      "kups": 42.99531458545855,
+      "kups_sem": 0.4410111353046968,
+      "combined_sem": 0.5752316658501733,
+      "deviation_sigma": -0.6051945783339832
+    },
+    {
+      "quantity": "loading n2",
+      "pureadsorb": 10.641237499999999,
+      "pureadsorb_sem": 0.09515069581035361,
+      "kups": 10.792439913991398,
+      "kups_sem": 0.11378034852521235,
+      "combined_sem": 0.14832269760125466,
+      "deviation_sigma": -1.0194152104614902
+    },
+    {
+      "quantity": "energy (eV)",
+      "pureadsorb": -11.757388810708244,
+      "pureadsorb_sem": 0.09737166907458933,
+      "kups": -11.880946627344747,
+      "kups_sem": 0.11247311154010002,
+      "combined_sem": 0.14876640332374483,
+      "deviation_sigma": 0.8305491957590474
+    }
+  ]
+}

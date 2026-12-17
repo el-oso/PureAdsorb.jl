@@ -301,3 +301,70 @@ a code-to-code validation.
 
 Every number above and its provenance is in `bench/results/README.md` and the JSON/test files it
 cites.
+
+## Binary gas mixtures against kUPS v1.1.0
+
+kUPS v1.1.0 ships no mixture input, so the two binary cases are built from its own files. The
+only values PureAdsorb chose are the gas composition (CO2/N2 15/85 and CO2/CH4 50/50), the total
+pressure (1 bar) and the binary interaction parameters (`k_ij = 0`). Everything else is a kUPS
+file used unchanged: `examples/adsorbate/{co2,n2,ch4}.yaml`, `examples/lennard_jones/trappe.yaml`
+and `examples/host/RUBTAK.cif` (copied in `data/`), with the settings of the single-species GCMC
+comparison above: RUBTAK 3×3×3, 298.15 K, 12 Å real-space and Ewald cutoffs, Ewald precision 1e-6,
+1000 warmup and 10,000 production cycles, `min_cycle_length` 20, kUPS's default move weights. The
+kUPS inputs are `bench/kups_mixture_{co2_n2,co2_ch4}_rubtak.yaml`, run by
+`bench/run_kups_mixture.sh`; PureAdsorb runs `bench/gpu/mixture_gcmc.jl` on the RTX 4070 in Float64
+(PureAdsorb commit `bf4073b`, kUPS commit `7bbe7f7`). A comparison script,
+`bench/mixture_vs_kups.jl`, writes `pureadsorb_mixture_vs_kups_*.json`.
+
+PureAdsorb runs 8 independent chains of one seed-42 batch; the quoted value is the mean over chains
+and its standard error is built from each chain's 10-block average. kUPS runs one chain per seed,
+with its own block count (4 for most runs); the quoted value pools 5 (CO2/N2) or 4 (CO2/CH4)
+independent seeds as the mean of the runs, with the standard error of each run from kUPS's
+`analyze_mcmc_file`. kUPS reports the full system energy including the host-host term, so each
+run's zero-guest baseline is subtracted. The heat of adsorption is not compared: kUPS's sign
+convention is opposite to PureAdsorb's, and PureAdsorb does not report it for mixtures.
+
+CO2/N2 15/85, 1 bar (fugacities 14,941 Pa and 84,965 Pa):
+
+| Quantity | PureAdsorb | kUPS | Combined SE | Deviation |
+|---|---|---|---|---|
+| CO2 loading (molecules) | 42.647 ± 0.369 | 42.995 ± 0.441 | 0.575 | −0.61 σ |
+| N2 loading (molecules) | 10.641 ± 0.095 | 10.792 ± 0.114 | 0.148 | −1.02 σ |
+| Energy (eV) | −11.757 ± 0.097 | −11.881 ± 0.112 | 0.149 | 0.83 σ |
+
+CO2/CH4 50/50, 1 bar (fugacities 49,750 Pa and 49,895 Pa):
+
+| Quantity | PureAdsorb | kUPS | Combined SE | Deviation |
+|---|---|---|---|---|
+| CO2 loading (molecules) | 94.171 ± 0.528 | 97.215 ± 0.945 | 1.082 | −2.81 σ |
+| CH4 loading (molecules) | 18.232 ± 0.175 | 18.073 ± 0.268 | 0.320 | 0.50 σ |
+| Energy (eV) | −26.581 ± 0.131 | −27.393 ± 0.219 | 0.255 | 3.18 σ |
+
+The CO2/N2 case agrees within 1.1 combined standard errors in all three quantities. In the CO2/CH4
+case the CH4 loading agrees, while PureAdsorb's CO2 loading is 3.1% below kUPS's and its energy
+0.81 eV (3.0%) above, deviations of 2.8 σ and 3.2 σ. The kUPS standard errors rest on four to nine
+blocks and are themselves uncertain.
+
+**Henry regime.** At low pressure each species' mixture loading should equal its own Widom Henry
+coefficient times its fugacity. `bench/gpu/mixture_henry.jl` runs `widom` on the same framework
+for each species (2,000,000 insertions) and a 16-chain mixture GCMC (1000 warmup and 60,000
+production cycles) on CUDA:
+
+| Case | Species | Fugacity (Pa) | Mixture loading | K_H × f | Deviation |
+|---|---|---|---|---|---|
+| CO2/N2 15/85, 500 Pa | CO2 | 75.0 | 0.2943 ± 0.0017 | 0.3001 ± 0.0015 | −2.58 σ |
+| CO2/N2 15/85, 500 Pa | N2 | 425.0 | 0.08072 ± 0.00038 | 0.08099 ± 0.00019 | −0.64 σ |
+| CO2/CH4 50/50, 100 Pa | CO2 | 50.0 | 0.1971 ± 0.0012 | 0.2001 ± 0.0010 | −1.97 σ |
+| CO2/CH4 50/50, 100 Pa | CH4 | 50.0 | 0.04601 ± 0.00026 | 0.04598 ± 0.00012 | 0.10 σ |
+
+(`pureadsorb_mixture_henry_*_20261217_bf4073b.json`.) The CO2 loadings are 1.5% to 2.0% below
+K_H × f in both mixtures.
+
+**CPU and CUDA agree.** The same seed-99 CO2/N2 run (4 chains, 500 warmup and 2500 production
+cycles) on the CPU and CUDA backends gives identical loadings (CO2 40.9973, N2 10.859) and
+energies that differ by 9e-15 eV
+(`pureadsorb_mixture_co2_n2_*_{cpu,cuda}_float64_20261217_bf4073b_seed99.json`). The energy audit
+runs every 500 cycles in every run above and raised no failure.
+
+**Ideal-gas limit on CUDA.** `test/mixture_moves_tests.jl` runs the independent-Poisson check for
+two non-interacting species on the CPU and, tagged `:gpu`, on CUDA through the same function.

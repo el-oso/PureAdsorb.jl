@@ -316,6 +316,29 @@ PureAdsorb runs the whole 200-system isotherm above without difficulty on the sa
 kUPS's own GCMC case fails at 16: `bench/gpu/gcmc_memory_bench.jl`,
 `bench/results/pureadsorb_gcmc_memory_neuromancer_20260927_9917bf5.json`.
 
+## Binary GCMC throughput vs kUPS v1.1.0, RTX 4070 12 GB
+
+CO2/N2 15/85 in RUBTAK 3×3×3 at 298.15 K and 1 bar, `k_ij = 0`, Float64, the case in
+`bench/kups_mixture_co2_n2_rubtak.yaml` (the same inputs as the CO2/N2 row of the binary GCMC
+validation in `docs/src/validation.md`). Both codes run `nsys` identical chains with kUPS's default
+move mix (half exchange, the rest translation, rotation and reinsertion), no warmup, no energy audit,
+and a cycle of exactly 200 steps (`min_cycle_length = 200` exceeds every occupancy). Wall time
+against cycle count is a line; its slope is the cost of one cycle and its intercept absorbs process
+start-up, compilation and per-call setup. PureAdsorb's points are one timed `run_gcmc!` call each
+after a compile run (400, 1600 and 3200 cycles,
+`pureadsorb_mixture_gcmc_throughput_neuromancer4070_cuda_f64_20261217_bf4073b.json`); kUPS's are
+whole-process wall times (400, 1600 and 3200 cycles at 1 framework, 400, 1000 and 2000 at 8,
+`kups_mixture_co2_n2_nscale{1,8}_neuromancer4070_f64_20261217.json`, kUPS commit `7bbe7f7`). One run
+per point; the table is each file's own `fit` entry. PureAdsorb is commit `bf4073b`.
+
+| Frameworks | kUPS v1.1.0 (chain-steps/s) | PureAdsorb (chain-steps/s) | Ratio |
+|---|---|---|---|
+| 1 | 4,235 | 4,454 | 1.05× |
+| 8 | 15,761 | 24,596 | 1.56× |
+
+A chain-step is one attempted move of one system. The per-cycle slopes are 0.0472 s (kUPS) and
+0.0449 s (PureAdsorb) at one framework, 0.1015 s and 0.0651 s at eight.
+
 ## Reproducing
 
 ```bash
@@ -358,6 +381,11 @@ PA_HOST=neuromancer4070 PA_BACKEND=cuda PA_PRECISION=f32 PA_NSYS_LIST="1,8" juli
 
 # kUPS GCMC memory ceiling (needs a kUPS checkout outside this repo, at commit e183c9a, the version these sections were measured against)
 KUPS=~/src/kups PA_HOST=neuromancer4070 bench/run_kups_gcmc.sh nscale 200 64
+
+# Binary GCMC throughput: kUPS v1.1.0 (checkout at commit 7bbe7f7), then PureAdsorb
+KUPS=~/src/kups-v1.1.0 PA_HOST=neuromancer4070 bench/run_kups_mixture.sh nscale co2_n2 1
+KUPS_CYCLES="400 1000 2000" KUPS=~/src/kups-v1.1.0 PA_HOST=neuromancer4070 bench/run_kups_mixture.sh nscale co2_n2 8
+PA_HOST=neuromancer4070 julia --project=bench/gpu bench/gpu/mixture_gcmc_bench.jl
 
 # PureAdsorb's own per-system GCMC memory footprint (no GPU needed)
 julia --project=bench/gpu bench/gpu/gcmc_memory_bench.jl

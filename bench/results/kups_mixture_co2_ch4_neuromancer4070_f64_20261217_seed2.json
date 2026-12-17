@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "host": "neuromancer4070",
+    "gpu": "NVIDIA GeForce RTX 4070",
+    "backend": "kups-jax",
+    "precision": "f64",
+    "kups_commit": "7bbe7f798e92763236836735a86d8bc116af8f21",
+    "date": "2026-12-17T16:41:17+01:00",
+    "case": "co2_ch4",
+    "config": "bench/kups_mixture_co2_ch4_rubtak.yaml unchanged: RUBTAK 3x3x3, 298.15 K, 1e5 Pa, k_ij = 0, default move weights, 1000 warmup + 10000 cycles, min_cycle_length 20, seed 42",
+    "baseline_config": "same host, zero guests, translation moves only, 100 cycles: the host-host energy kUPS includes in every energy",
+    "main_wall_s": 310.844295553
+  },
+  "main": {
+    "energy": {
+      "mean": -9289.538557638003,
+      "sem": 0.35475406155189054,
+      "n_blocks": 4
+    },
+    "loading": {
+      "mean": [
+        98.1529,
+        17.3861
+      ],
+      "sem": [
+        1.5559703028442826,
+        0.515220532070167
+      ],
+      "n_blocks": 4
+    }
+  },
+  "baseline": {
+    "energy": {
+      "mean": -9261.952243557238,
+      "sem": 0.0,
+      "n_blocks": 25
+    },
+    "loading": {
+      "mean": [
+        0.0,
+        0.0
+      ],
+      "sem": [
+        0.0,
+        0.0
+      ],
+      "n_blocks": 25
+    }
+  }
+}

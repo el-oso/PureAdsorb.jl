@@ -29,6 +29,46 @@
         st = SystemState(b, gs, repeat(reshape(collect(ncounts), length(gl), 1), 1, nsys), ff; T = 298.15, seed, capacities = fill(capacity, nsys))
         return b, st, gs, gl, ff, sc
     end
+
+    # Runs mixed exchange on `backend` for the `ideal_mixture` system and tests each species' count
+    # against its Poisson mean.
+    function poisson_exchange_check(backend)
+        nsys = 32
+        batch, st, gs, ff, V = ideal_mixture(nsys)
+        λ = [4.0, 9.0]
+        # fugacity in Pa such that f_s V / kT = λ_s after the Pa -> eV/Å^3 conversion
+        fug = repeat(reshape(λ .* kT298 ./ (V * PureAdsorb.PASCAL), 2, 1), 1, nsys)
+        p, q = PureAdsorb.exchange_constant_coeffs(ff, batch, gs)
+        @test iszero(p) && iszero(q)
+        cg = PureAdsorb.compact_guests(batch, gs)
+        db = PureAdsorb.adapt(backend, batch)
+        dst = PureAdsorb.adapt(backend, st)
+        dp = PureAdsorb.adapt(backend, p); dq = PureAdsorb.adapt(backend, q)
+        ws = MixtureWorkspace(Float64, nsys, 1; backend)
+        rng = Xoshiro(3)
+        n1 = Vector{Vector{Int}}(); n2 = Vector{Vector{Int}}()
+        for it in 1:16000
+            PureAdsorb.mc_exchange!(rng, ws, db, dst, cg, dp, dq, fug, kT298; backend, groupsize = 8, nblocks_per_chain = 1)
+            if it > 1000 && iszero(it % 8)
+                counts = Array(dst.counts)
+                push!(n1, Int.(counts[1, :])); push!(n2, Int.(counts[2, :]))
+            end
+        end
+        N1 = reduce(hcat, n1); N2 = reduce(hcat, n2)      # nsys x nsamples
+        # The chains share one insert/delete coin per launch, so they fluctuate together in time: the
+        # standard error comes from block means over time of the replica average, not from the replicas.
+        function blockse(N, nb = 20)
+            m = vec(mean(N; dims = 1))
+            len = length(m) ÷ nb
+            return std([mean(view(m, ((b - 1) * len + 1):(b * len))) for b in 1:nb]) / sqrt(nb)
+        end
+        for (s, N) in ((1, N1), (2, N2))
+            @test abs(mean(N) - λ[s]) < 4 * blockse(N)
+            @test abs(var(N) / mean(N) - 1) < 0.15            # Poisson: variance equals mean
+        end
+        @test abs(var(N1 .+ N2) / sum(λ) - 1) < 0.25          # independent species: variances add
+        return nothing
+    end
 end
 
 @testitem "a deleted species with no molecules is rejected and the RNG counter still advances" setup = [MixtureMoves] begin
@@ -57,36 +97,19 @@ end
 end
 
 @testitem "mixed exchange samples independent Poisson counts for non-interacting species" setup = [MixtureMoves] begin
-    nsys = 32
-    batch, st, gs, ff, V = ideal_mixture(nsys)
-    λ = [4.0, 9.0]
-    # fugacity in Pa such that f_s V / kT = λ_s after the Pa -> eV/Å^3 conversion
-    fug = repeat(reshape(λ .* kT298 ./ (V * PureAdsorb.PASCAL), 2, 1), 1, nsys)
-    p, q = PureAdsorb.exchange_constant_coeffs(ff, batch, gs)
-    @test iszero(p) && iszero(q)
-    cg = PureAdsorb.compact_guests(batch, gs)
-    ws = MixtureWorkspace(Float64, nsys, 1)
-    rng = Xoshiro(3)
-    n1 = Vector{Vector{Int}}(); n2 = Vector{Vector{Int}}()
-    for it in 1:16000
-        PureAdsorb.mc_exchange!(rng, ws, batch, st, cg, p, q, fug, kT298; groupsize = 8, nblocks_per_chain = 1)
-        if it > 1000 && iszero(it % 8)
-            push!(n1, Int.(st.counts[1, :])); push!(n2, Int.(st.counts[2, :]))
-        end
+    using KernelAbstractions
+    poisson_exchange_check(KernelAbstractions.CPU())
+end
+
+@testitem "mixed exchange samples independent Poisson counts for non-interacting species on CUDA" tags = [:gpu] setup = [MixtureMoves] begin
+    using KernelAbstractions
+    backend = nothing
+    if !isnothing(Base.find_package("CUDA"))
+        @eval using CUDA
+        CUDA.functional() && (backend = CUDABackend())
     end
-    N1 = reduce(hcat, n1); N2 = reduce(hcat, n2)      # nsys x nsamples
-    # The chains share one insert/delete coin per launch, so they fluctuate together in time: the
-    # standard error comes from block means over time of the replica average, not from the replicas.
-    function blockse(N, nb = 20)
-        m = vec(mean(N; dims = 1))
-        len = length(m) ÷ nb
-        return std([mean(view(m, ((b - 1) * len + 1):(b * len))) for b in 1:nb]) / sqrt(nb)
-    end
-    for (s, N) in ((1, N1), (2, N2))
-        @test abs(mean(N) - λ[s]) < 4 * blockse(N)
-        @test abs(var(N) / mean(N) - 1) < 0.15            # Poisson: variance equals mean
-    end
-    @test abs(var(N1 .+ N2) / sum(λ) - 1) < 0.25          # independent species: variances add
+    isnothing(backend) && error("no functional CUDA backend; this item must run on a GPU host")
+    poisson_exchange_check(backend)
 end
 
 @testitem "two identical species reproduce the single-species GCMC statistically" setup = [MixtureMoves] begin

@@ -82,11 +82,19 @@ plan to make reproducibility independent of batch size and chunking by construct
 relying on the counter-based generator itself to decorrelate a shared key. The actual keyed
 generator is a later task; this only allocates and initializes its inputs.
 
+A state of several species (`SystemState(batch, guests::Guests, ...)`, `src/mixture.jl`) additionally carries
+`slot_species[slot]`, the species index (`Int8`, `0` for an unoccupied slot) of every reserved slot,
+index-matched to `refpoints`, and `counts[s, n]`, system `n`'s live molecules of species `s`;
+`occupancy[n]` stays the stored total `sum(counts[:, n])`, which is what the pose kernels and
+`guest_range` read. A single-species state holds an empty `slot_species`, a `0 x nsys` `counts` and
+`nspecies == 1`; its kernels never read them and `species_count` derives the one species' count
+from `occupancy`.
+
 `accepted`/`attempted` are per-system `SVector{$NMOVETYPES, Int32}` counts, ordered
 (translation, rotation, reinsertion) — the three NVT moves (`exchange_prob = 0` excludes the
 fourth) — both starting at zero.
 """
-struct SystemState{F, VP, VQ, VI, VS, VE, VU, VM, VA, VO}
+struct SystemState{F, VP, VQ, VI, VS, VE, VU, VM, VA, VO, VB, VC}
     guest_offsets::VI
     occupancy::VO
     refpoints::VP
@@ -102,30 +110,33 @@ struct SystemState{F, VP, VQ, VI, VS, VE, VU, VM, VA, VO}
     accepted::VM
     attempted::VM
     nsys::Int
+    slot_species::VB
+    counts::VC
+    nspecies::Int
 end
 Adapt.@adapt_structure SystemState
 
 function SystemState(
         guest_offsets, occupancy, refpoints, orientations, k_offsets, Sk, sk_abs_accum, energy, energy_abs_accum,
-        host_energy, rng_seed, rng_counter, accepted, attempted, nsys
+        host_energy, rng_seed, rng_counter, accepted, attempted, nsys, slot_species, counts, nspecies
     )
     F = eltype(energy)
     return SystemState{F}(
         guest_offsets, occupancy, refpoints, orientations, k_offsets, Sk, sk_abs_accum, energy, energy_abs_accum,
-        host_energy, rng_seed, rng_counter, accepted, attempted, nsys
+        host_energy, rng_seed, rng_counter, accepted, attempted, nsys, slot_species, counts, nspecies
     )
 end
 
 function SystemState{F}(
         guest_offsets, occupancy, refpoints, orientations, k_offsets, Sk, sk_abs_accum, energy, energy_abs_accum,
-        host_energy, rng_seed, rng_counter, accepted, attempted, nsys
+        host_energy, rng_seed, rng_counter, accepted, attempted, nsys, slot_species, counts, nspecies
     ) where {F}
     return SystemState{
         F, typeof(refpoints), typeof(orientations), typeof(guest_offsets), typeof(Sk), typeof(energy), typeof(rng_seed),
-        typeof(accepted), typeof(sk_abs_accum), typeof(occupancy),
+        typeof(accepted), typeof(sk_abs_accum), typeof(occupancy), typeof(slot_species), typeof(counts),
     }(
         guest_offsets, occupancy, refpoints, orientations, k_offsets, Sk, sk_abs_accum, energy, energy_abs_accum,
-        host_energy, rng_seed, rng_counter, accepted, attempted, Int(nsys)
+        host_energy, rng_seed, rng_counter, accepted, attempted, Int(nsys), slot_species, counts, Int(nspecies)
     )
 end
 
@@ -160,6 +171,17 @@ Number of LIVE guests in system `n` (its occupancy), out of `capacity(state, n)`
 nguests(state::SystemState, n::Integer) = state.occupancy[n]
 
 """
+    species_count(state::SystemState, s::Integer, n::Integer) -> Integer
+
+Live molecules of species `s` in system `n`; a single-species state has only `s = 1` and reports
+its occupancy.
+"""
+function species_count(state::SystemState, s::Integer, n::Integer)
+    1 <= s <= state.nspecies || throw(ArgumentError("species $s out of range 1:$(state.nspecies)"))
+    return state.nspecies == 1 ? state.occupancy[n] : state.counts[s, n]
+end
+
+"""
     insert_guest!(state::SystemState{F}, n::Integer, pos::SVector{3,F}, orient::SVector{4,F},
                   host_energy_new::F) -> Integer
 
@@ -176,6 +198,12 @@ capacity(state, n)`).
 function insert_guest!(
         state::SystemState{F}, n::Integer, pos::SVector{3, F}, orient::SVector{4, F}, host_energy_new::F
     ) where {F}
+    state.nspecies == 1 || throw(
+        ArgumentError(
+            "insert_guest!: a $(state.nspecies)-species state needs the species index: " *
+                "insert_guest!(state, n, species, pos, orient, host_energy_new)"
+        )
+    )
     occ = state.occupancy[n]
     cap = capacity(state, n)
     occ < cap || throw(
@@ -210,6 +238,12 @@ function delete_guest!(state::SystemState, n::Integer, slot::Integer)
     (lo <= slot <= hi) || throw(
         ArgumentError("delete_guest!: slot $slot is not one of system $n's occupied slots ($lo:$hi)")
     )
+    if state.nspecies > 1
+        state.counts[state.slot_species[slot], n] -= 1
+        hi_species = state.slot_species[hi]
+        state.slot_species[hi] = 0
+        slot == hi || (state.slot_species[slot] = hi_species)
+    end
     if slot != hi
         state.refpoints[slot] = state.refpoints[hi]
         state.orientations[slot] = state.orientations[hi]
@@ -346,6 +380,7 @@ function SystemState(
                 "(Milestone A) path keeps"
         )
     )
+    require_single_species(batch, "SystemState")
     nsys = batch.nsys
     length(ncounts) == nsys || throw(
         DimensionMismatch("ncounts must have one entry per system (nsys=$nsys), got $(length(ncounts))")
@@ -437,7 +472,7 @@ function SystemState(
     attempted = fill(zero(SVector{NMOVETYPES, Int32}), nsys)
     st = SystemState(
         guest_offsets, occupancy, refpoints, orientations, k_offsets, Sk, sk_abs_accum, energy, energy_abs_accum,
-        host_energy, rng_seed, rng_counter, accepted, attempted, nsys
+        host_energy, rng_seed, rng_counter, accepted, attempted, nsys, Int8[], zeros(Int32, 0, nsys), 1
     )
     for n in 1:nsys
         st.energy[n] = total_energy(batch, st, guest, ff, n)

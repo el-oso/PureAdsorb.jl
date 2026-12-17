@@ -47,17 +47,36 @@ end
 """
     read_forcefield(path; T = Float64) -> ForceField{T}
 
-Read a kUPS-style YAML force field file: `parameters` lists `[σ, ε]` (Å, eV) per type name
-(a missing σ defaults to 1, a missing ε to 0), `cutoff` (Å) is required, and `tail_correction`
-defaults to `true`.
+Read a kUPS-style YAML force field file: `parameters` lists `[σ, ε]` (Å, eV) per type name,
+`cutoff` (Å) is required, and `tail_correction` defaults to `true`. An entry `[null, null]` marks
+a type without Lennard-Jones interaction (kUPS: "a null pair means no interaction",
+`mcmc_rigid.py:152`; `lennard_jones.py:133-136` turns each `None` into zero); it is stored as
+`σ = 1`, `ε = 0`, so the type still occupies a site that carries charge but contributes no LJ
+energy or tail correction. Any other entry (wrong length, one `null`, a non-numeric, non-finite or
+non-positive σ, a negative ε) throws.
 """
 function read_forcefield(path::AbstractString; T = Float64)
     d = YAML.load_file(path)
     params = d["parameters"]
     names = collect(String, keys(params))
-    σ = [T(something(params[n][1], 1.0)) for n in names]
-    ε = [T(something(params[n][2], 0.0)) for n in names]
+    σ = Vector{T}(undef, length(names))
+    ε = Vector{T}(undef, length(names))
+    for (i, n) in enumerate(names)
+        σ[i], ε[i] = lj_entry(T, n, params[n], path)
+    end
     return ForceField(names, σ, ε; cutoff = T(d["cutoff"]), tail = get(d, "tail_correction", true))
+end
+
+function lj_entry(::Type{T}, name, entry, path) where {T}
+    bad(why) = throw(ArgumentError("force field $path: LJ entry for type $name is $(repr(entry)); $why"))
+    (entry isa AbstractVector && length(entry) == 2) || bad("expected [σ, ε] or [null, null]")
+    σ, ε = entry
+    isnothing(σ) && isnothing(ε) && return one(T), zero(T)
+    (isnothing(σ) || isnothing(ε)) && bad("σ and ε must both be numbers or both be null")
+    (σ isa Real && ε isa Real) || bad("σ and ε must be numbers")
+    (isfinite(σ) && σ > 0) || bad("σ must be finite and positive")
+    (isfinite(ε) && ε >= 0) || bad("ε must be finite and non-negative")
+    return T(σ), T(ε)
 end
 
 # A kUPS guest file's critical_pressure sometimes has digit-group underscores (e.g.

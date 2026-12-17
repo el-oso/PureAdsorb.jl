@@ -299,6 +299,7 @@ function _widom(
         batch::FrameworkBatch{F}, guest::Guest{F}; reject::Bool, T, ninsert::Integer, backend = CPU(), seed = 0,
         chunk::Integer = 2^16, nblocks::Integer = 10, run::Union{Nothing, Integer} = nothing
     ) where {F}
+    require_single_species(batch, "widom")
     nblocks >= 2 || throw(ArgumentError("nblocks=$nblocks: at least two blocks are needed for a standard error"))
     chunk >= 1 || throw(ArgumentError("chunk=$chunk must be ≥ 1"))
     (

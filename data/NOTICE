@@ -2,6 +2,9 @@ RUBTAK.cif, trappe.yaml, co2.yaml and ch4.yaml are copied unchanged from the
 kUPS examples (https://github.com/cusp-ai-oss/kups, commit e183c9a),
 Copyright 2024-2026 Cusp AI, licensed under the Apache License 2.0.
 
+n2.yaml carries the values of the kUPS example examples/adsorbate/n2.yaml
+(v1.1.0), with units stripped to the flat form co2.yaml uses; same license.
+
 raspa2_IRMOF-1.cif is copied unchanged from RASPA2
 (https://github.com/iRASPA/RASPA2, structures/mofs/cif/IRMOF-1.cif, commit
 matching the file's own citation to Eddaoudi et al., Science 2002, 295, 469),

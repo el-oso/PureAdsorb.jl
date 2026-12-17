@@ -196,6 +196,7 @@ function run_nvt!(
         nblocks::Integer = 10, backend = CPU(), groupsize::Integer = DEFAULT_GROUPSIZE,
         nblocks_per_chain::Integer = default_nblocks_per_chain(F, state.nsys)
     ) where {F, N}
+    require_single_species(batch, "run_nvt!")
     (
         guest.types == batch.guest_types_orig && guest.sites == batch.guest_sites_orig &&
             guest.charges == batch.guest_charges_orig

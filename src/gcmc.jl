@@ -164,6 +164,7 @@ function run_gcmc!(
         exchange_prob::Real = 0.5, min_cycle_length::Integer = 1, seed::Integer = 0, nblocks::Integer = 10,
         backend = CPU(), groupsize::Integer = DEFAULT_GROUPSIZE, nblocks_per_chain::Integer = default_nblocks_per_chain(F, state.nsys)
     ) where {F, N}
+    require_single_species(batch, "run_gcmc!")
     (
         guest.types == batch.guest_types_orig && guest.sites == batch.guest_sites_orig &&
             guest.charges == batch.guest_charges_orig

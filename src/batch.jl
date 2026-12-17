@@ -101,6 +101,7 @@ struct FrameworkBatch{T, VP, VI, VT, VM, VK, VS, MT, VN}
     fullk::Bool
     nsys::Int
     framework_of::VI
+    nspecies::Int
 end
 Adapt.@adapt_structure FrameworkBatch
 
@@ -238,6 +239,17 @@ function FrameworkBatch(
         fws::AbstractVector{<:Framework{T}}, ff::ForceField{T}, guest::Guest{T, N}, ewald::EwaldParams{T};
         cellwidth = 2, fullk::Bool = false
     ) where {T, N}
+    return _framework_batch(fws, ff, guest, ewald, cellwidth, fullk, Int32[], false)
+end
+
+# `extra_types` are force-field type indices that join the compact LJ type set beyond the ones the
+# frameworks and `guest` use; `force_charged` builds the reciprocal-space tables even when `guest`
+# is neutral. A mixture batch needs both so every species shares one compact type set and one
+# k-vector table.
+function _framework_batch(
+        fws::AbstractVector{<:Framework{T}}, ff::ForceField{T}, guest::Guest{T, N}, ewald::EwaldParams{T},
+        cellwidth, fullk::Bool, extra_types::Vector{Int32}, force_charged::Bool
+    ) where {T, N}
     rc = max(ff.cutoff, ewald.cutoff)
     r_guest = maximum(norm, guest.sites)
     rc_guard = rc + r_guest
@@ -295,7 +307,7 @@ function FrameworkBatch(
         )
     )
     kmax = ewald_kmax(α, ewald.precision)
-    neutral_guest = all(iszero, guest.charges)
+    neutral_guest = all(iszero, guest.charges) && !force_charged
     # One fixed set of orientations, shared across every framework in the batch: the guest
     # self term depends only on orientation, so two frameworks built from the same cell and
     # guest must get the same self-term samples.
@@ -308,7 +320,7 @@ function FrameworkBatch(
     # known before any per-framework array is built.
     ty_orig = [Int32[typeindex(ff, s * "_") for s in fw.symbols] for fw in unique_fws]
     guest_types_orig = Vector{Int32}(guest.types)
-    compact_to_orig = sort(unique(vcat(reduce(vcat, ty_orig; init = Int32[]), guest_types_orig)))
+    compact_to_orig = sort(unique(vcat(reduce(vcat, ty_orig; init = Int32[]), guest_types_orig, extra_types)))
     orig_to_compact = Dict(t => Int32(i) for (i, t) in enumerate(compact_to_orig))
     ntypes = length(compact_to_orig)
     sigma_c = ff.sigma[compact_to_orig, compact_to_orig]
@@ -427,6 +439,19 @@ function FrameworkBatch(
         ncells, cell_offsets, cellgrid_offsets,
         sigma_c, epsilon_c, compact_to_orig, guest_types, guest_types_orig,
         Vector{SVector{3, T}}(guest.sites), Vector{T}(guest.charges), bs, kmin,
-        ff.cutoff, ewald.cutoff, fullk, length(fws), framework_of
+        ff.cutoff, ewald.cutoff, fullk, length(fws), framework_of, 1
     )
+end
+
+# A batch built for several species keeps only species 1's guest-specific tables (`kmin`,
+# `constant_offset`, `guest_*_orig`, `self_term_halfrange`), which the single-guest entry points
+# read, so they refuse it.
+function require_single_species(batch::FrameworkBatch, who::AbstractString)
+    batch.nspecies == 1 || throw(
+        ArgumentError(
+            "$who takes a single-species batch, but this FrameworkBatch was built for $(batch.nspecies) species; " *
+                "pass the `Guests` it was built from"
+        )
+    )
+    return nothing
 end

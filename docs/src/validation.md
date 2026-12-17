@@ -47,11 +47,11 @@ copied unchanged (byte-identical) from kUPS's own examples at commit `e183c9a` (
 
 | Quantity | PureAdsorb | kUPS | Combined SE | Deviation |
 |---|---|---|---|---|
-| μ_ex (eV) | −0.1436470 ± 0.0002190 | −0.1432013 ± 0.0002226 | 0.0003122 | 1.43 σ |
-| K_H (Å³/eV) | 6.410616e8 ± 5.4634e6 | 6.300389e8 ± 5.4584e6 | 7.723e6 | 1.43 σ |
-| q_st (eV) | 0.2629071 ± 0.0002836 | 0.2623186 ± 0.0003429 | 0.0004450 | 1.32 σ |
+| μ_ex (eV) | −0.1436469 ± 0.0002190 | −0.1432013 ± 0.0002226 | 0.0003122 | 1.43 σ |
+| K_H (Å³/eV) | 6.410606e8 ± 5.4634e6 | 6.300389e8 ± 5.4584e6 | 7.723e6 | 1.43 σ |
+| q_st (eV) | 0.2629070 ± 0.0002836 | 0.2623186 ± 0.0003429 | 0.0004450 | 1.32 σ |
 
-PureAdsorb's numbers above come from running the exact case the package's own `:slow`-tagged
+PureAdsorb's numbers above are seed 42 of `bench/results/verify_20261217/` (commit `bd09ae1`, RTX 4070, Float64), the exact case the package's own `:slow`-tagged
 reference test runs; kUPS's are `test/reference/rubtak_co2_kups.json` (kUPS commit
 `e183c9aae820b8c98333f8f9ac27a7ac9cfa213d`, RTX 3050, driver 615.71.09). The kUPS rows of this table are from `e183c9a`, not v1.1.0; see the note below.
 
@@ -80,13 +80,40 @@ own block-averaging standard error.
 
 The across-seed SD is 0.92, 0.92 and 0.74 times the mean per-run standard error for μ_ex, K_H
 and q_st, so the per-run error bars are consistent with the seed-to-seed scatter. Seed 42 is
-not an outlier. The PureAdsorb means in the table above (−0.1436470 eV, 6.410616e8 Å³/eV,
-0.2629071 eV; 20 blocks) lie 2.6, 2.6 and 2.3 across-seed SDs from the five-seed kUPS means,
-and 2.2, 2.2 and 1.8 combined standard errors (the across-seed SD divided by √5, combined in
-quadrature with PureAdsorb's standard error). PureAdsorb is above the kUPS mean in K_H and
-q_st and has the larger |μ_ex|. The deviation is inside the 3-standard-error acceptance
-criterion but larger than the 1.3 to 1.4 found against `e183c9a`, and it does not shrink with
-more kUPS seeds. The cause was not investigated.
+not an outlier.
+
+PureAdsorb on the same case (commit `bd09ae1`, RTX 4070, Float64, 1,000,000 insertions, 20
+blocks, seeds 1, 2, 3, 4, 42; one JSON per seed in `bench/results/verify_20261217/`). Each value
+is the run's mean ± its own block-averaging standard error.
+
+| Seed | μ_ex (eV) | K_H (Å³/eV) | q_st (eV) |
+|---|---|---|---|
+| 1 | −0.14321 ± 0.00024 | 6.304e8 ± 5.8e6 | 0.26252 ± 0.00034 |
+| 2 | −0.14331 ± 0.00021 | 6.327e8 ± 5.1e6 | 0.26233 ± 0.00029 |
+| 3 | −0.14351 ± 0.00025 | 6.377e8 ± 6.1e6 | 0.26257 ± 0.00029 |
+| 4 | −0.14323 ± 0.00016 | 6.308e8 ± 4.0e6 | 0.26275 ± 0.00030 |
+| 42 | −0.14365 ± 0.00022 | 6.411e8 ± 5.5e6 | 0.26291 ± 0.00028 |
+| mean | −0.14338 | 6.345e8 | 0.26262 |
+| SD across seeds | 0.00019 | 4.7e6 | 0.00022 |
+| mean per-run SE | 0.00021 | 5.3e6 | 0.00030 |
+
+The across-seed SD is 0.88, 0.88 and 0.73 times the mean per-run standard error for μ_ex, K_H
+and q_st.
+
+Five seeds against five seeds, the difference of the means (PureAdsorb − kUPS) divided by
+√(SD_PureAdsorb²/5 + SD_kUPS²/5):
+
+| Quantity | Difference of means | Distance |
+|---|---|---|
+| μ_ex (eV) | −0.00026 | 2.08 σ |
+| K_H (Å³/eV) | +6.3e6 | 2.08 σ |
+| q_st (eV) | +0.00025 | 1.70 σ |
+
+PureAdsorb has the larger |μ_ex| and is above kUPS in K_H and q_st. All three distances are
+below the 3-standard-error acceptance criterion; they are larger than the 1.3 to 1.4 found
+against `e183c9a` with seed 42 alone (table above). Seed 42 alone against the five kUPS seeds is
+2.6, 2.6 and 2.3 across-seed kUPS SDs from the kUPS means. The cause of the offset was not
+investigated.
 
 The two codes use slightly different physical constants. kUPS v1.1.0 uses the CODATA 2018
 (2019 SI) values k_B = 1.380649e-23 J/K and e = 1.602176634e-19 C

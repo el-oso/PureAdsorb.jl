@@ -1,0 +1,27 @@
+{
+  "K_H": {
+    "mean": 6.326538902237684e8,
+    "sem": 5.137674316323949e6
+  },
+  "meta": {
+    "backend": "cuda",
+    "commit": "bd09ae1",
+    "date": "2026-12-17",
+    "gpu": "NVIDIA GeForce RTX 4070",
+    "host": "neuromancer",
+    "julia": "1.13.5",
+    "nblocks": 20,
+    "ninsert": 1000000,
+    "precision": "f64",
+    "seed": 2,
+    "system": "RUBTAK 3x3x3 + CO2, 298.15 K, real-space cutoff 12 A, Ewald precision 1e-6, empty host"
+  },
+  "mu_ex": {
+    "mean": -0.14330775438290816,
+    "sem": 0.0002086449812548521
+  },
+  "q_st": {
+    "mean": 0.26233332519350083,
+    "sem": 0.00028680279580248766
+  }
+}

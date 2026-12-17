@@ -1325,10 +1325,18 @@ PureAdsorb `deee2b5`, RTX 4070 (`neuromancer4070`), Float64. Every GCMC cycle is
   the pooled kUPS runs (`bench/mixture_vs_kups.jl`), in `docs/src/validation.md`.
 - `pureadsorb_mixture_co2_n2_neuromancer4070_{cpu,cuda}_float64_20261217_deee2b5_seed99.json`:
   4 chains, 500 + 2500 cycles; identical loadings on both backends.
-- `pureadsorb_mixture_henry_{co2_n2_500Pa,co2_ch4_100Pa}_neuromancer4070_cuda_f64_20261217_deee2b5.json`
-  and `pureadsorb_henry_co2_control_neuromancer4070_cuda_f64_20261217_deee2b5.json`
+- `pureadsorb_mixture_henry_{co2_n2_500Pa,co2_ch4_100Pa}_neuromancer_cuda_f64_20261217_1c0be81.json`
+  and `pureadsorb_henry_co2_control_neuromancer_cuda_f64_20261217_1c0be81.json`
   (`bench/gpu/henry_co2_control.jl`, CO2 alone at 50 and 500 Pa): mixture and single-species
-  loading against `K_H * f`, in `docs/src/validation.md`.
+  loading against `K_H * f`, in `docs/src/validation.md`. K_H is the mean of five `widom` seeds
+  (42 to 46, 2,000,000 insertions each; the per-seed values are in the JSON `K_H_seeds`), with the
+  error taken as the standard deviation between seeds over sqrt(5). A single call's block error
+  underestimates the seed-to-seed spread for CO2 here: 3.1e6 for seed 42 against a between-seed
+  standard deviation of 6.2e6 Å^3/eV. Mean K_H for CO2 is 6.316e8 ± 0.028e8 Å^3/eV. Deviations
+  from `K_H * f`: CO2 -0.93 sigma (50 Pa) and -2.39 sigma (500 Pa) alone; -0.63 sigma (CO2/N2) and
+  +0.02 sigma (CO2/CH4) in the mixtures; N2 -0.17 sigma; CH4 +0.15 sigma. The `deee2b5` files of the same names
+  (host `neuromancer4070`) take K_H from the seed-42 call alone (CO2 6.411e8 Å^3/eV); with it the CO2 deviations are -3.04 and -4.71 sigma
+  (control) and -2.02 and -1.37 sigma (mixtures).
 - `pureadsorb_isotherm_ch4_irmof1_neuromancer_cuda_f64_20261217_deee2b5_{n1500,n25000}.json`:
   methane in IRMOF-1, 500 + 1000 and 5000 + 20,000 cycles.
 - `pureadsorb_mixture_gcmc_throughput_neuromancer4070_cuda_f64_20261217_deee2b5.json`:

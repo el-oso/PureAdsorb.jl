@@ -355,30 +355,37 @@ errors rest on four to nine blocks and are themselves uncertain.
 
 **Henry regime.** At low pressure each species' mixture loading should equal its own Widom Henry
 coefficient times its fugacity. `bench/gpu/mixture_henry.jl` runs `widom` on the same framework
-for each species (2,000,000 insertions) and a 16-chain mixture GCMC (1000 warmup and 60,000
-production cycles) on CUDA:
+for each species (five seeds of 2,000,000 insertions each) and a 16-chain mixture GCMC (1000
+warmup and 60,000 production cycles) on CUDA. K_H is the mean of the five seeds, and its error is
+the standard deviation between seeds divided by √5, not the block error of a single `widom` call:
+for CO2 the five seeds give K_H = 6.411, 6.336, 6.277, 6.308 and 6.250 × 10⁸ Å³/eV, a seed-to-seed
+standard deviation of 6.2 × 10⁶, while the block error of the first call is 3.1 × 10⁶. The
+estimator's seed-to-seed spread is therefore about twice what one call's block error indicates.
 
 | Case | Species | Fugacity (Pa) | Mixture loading | K_H × f | Deviation |
 |---|---|---|---|---|---|
-| CO2/N2 15/85, 500 Pa | CO2 | 75.0 | 0.2937 ± 0.0028 | 0.3001 ± 0.0015 | −2.02 σ |
-| CO2/N2 15/85, 500 Pa | N2 | 425.0 | 0.08091 ± 0.00061 | 0.08099 ± 0.00019 | −0.12 σ |
-| CO2/CH4 50/50, 100 Pa | CO2 | 50.0 | 0.1972 ± 0.0019 | 0.2001 ± 0.0010 | −1.37 σ |
-| CO2/CH4 50/50, 100 Pa | CH4 | 50.0 | 0.04607 ± 0.00044 | 0.04598 ± 0.00012 | 0.19 σ |
+| CO2/N2 15/85, 500 Pa | CO2 | 75.0 | 0.2937 ± 0.0028 | 0.2957 ± 0.0013 | −0.63 σ |
+| CO2/N2 15/85, 500 Pa | N2 | 425.0 | 0.08091 ± 0.00061 | 0.08101 ± 0.00005 | −0.17 σ |
+| CO2/CH4 50/50, 100 Pa | CO2 | 50.0 | 0.1972 ± 0.0019 | 0.1971 ± 0.0009 | 0.02 σ |
+| CO2/CH4 50/50, 100 Pa | CH4 | 50.0 | 0.04607 ± 0.00044 | 0.04601 ± 0.00005 | 0.15 σ |
 
-(`pureadsorb_mixture_henry_*_20261217_deee2b5.json`.) The CO2 loadings are 1.5% and 2.1% below
-K_H × f in the two mixtures.
+(`pureadsorb_mixture_henry_*_20261217_1c0be81.json`.) All four species agree with K_H × f within
+1 σ.
 
 **Single-species CO2 control.** `bench/gpu/henry_co2_control.jl` runs the same comparison for CO2
-alone (16 chains, 1000 warmup and 60,000 production cycles, `widom` with 2,000,000 insertions):
+alone (16 chains, 1000 warmup and 60,000 production cycles, K_H as the five-seed mean of
+`widom` with 2,000,000 insertions per seed):
 
 | Pressure (Pa) | Fugacity (Pa) | GCMC loading | K_H × f | Deviation |
 |---|---|---|---|---|
-| 50 | 50.0 | 0.1959 ± 0.0010 | 0.2001 ± 0.0010 | −3.04 σ |
-| 500 | 500.0 | 1.945 ± 0.007 | 2.001 ± 0.010 | −4.71 σ |
+| 50 | 50.0 | 0.1959 ± 0.0010 | 0.1971 ± 0.0009 | −0.93 σ |
+| 500 | 500.0 | 1.945 ± 0.007 | 1.971 ± 0.009 | −2.39 σ |
 
-(`pureadsorb_henry_co2_control_*_20261217_deee2b5.json`.) The loadings are 2.1% and 2.8% below
-K_H × f. The CO2 deficit is therefore not specific to mixtures, and both control points exceed the
-3 σ bar; its cause is not identified here.
+(`pureadsorb_henry_co2_control_*_20261217_1c0be81.json`.) The loadings are 0.6% and 1.3% below
+K_H × f; neither exceeds 3 σ. The seed-42 `widom` call alone gives K_H = 6.411 × 10⁸ Å³/eV, 1.5%
+above the five-seed mean of 6.316 × 10⁸ Å³/eV (error 2.8 × 10⁶); with that single value the same
+GCMC loadings would be 3.0 σ and 4.7 σ below K_H × f. The 500 Pa point is 2.4 σ low, and this measurement does not
+show whether that is a fluctuation or a small real deficit.
 
 **CPU and CUDA agree.** The same seed-99 CO2/N2 run (4 chains, 500 warmup and 2500 production
 cycles) on the CPU and CUDA backends gives identical loadings (CO2 34.1406, N2 11.0303) and

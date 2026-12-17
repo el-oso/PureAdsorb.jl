@@ -1,0 +1,49 @@
+{
+  "meta": {
+    "species": "co2",
+    "k_ij": 0.0,
+    "temperature_k": 298.15,
+    "nsys": 16,
+    "n_warmup": 1000,
+    "n_production": 60000,
+    "ninsert": 2000000,
+    "seed": 42,
+    "exchange_prob": 0.5,
+    "cycle_length": 20,
+    "K_H_A3_per_eV": 6.316388586465794e8,
+    "K_H_err": 2.7720171394426427e6,
+    "K_H_seeds": [
+      6.410983895183148e8,
+      6.335832682756159e8,
+      6.277152839076887e8,
+      6.308180723309447e8,
+      6.249792792003324e8
+    ],
+    "backend": "cuda",
+    "gpu": "NVIDIA GeForce RTX 4070",
+    "host": "neuromancer",
+    "julia": "1.13.5",
+    "commit": "1c0be81",
+    "date": "2026-12-17T23:37:02.348"
+  },
+  "rows": [
+    {
+      "pressure_pa": 50.0,
+      "fugacity_pa": 49.99987195589549,
+      "loading": 0.19590520833333336,
+      "loading_err": 0.0009680310828048005,
+      "predicted": 0.19711848022677717,
+      "predicted_err": 0.0008650762982827307,
+      "diff_over_cse": -0.9345474065736665
+    },
+    {
+      "pressure_pa": 500.0,
+      "fugacity_pa": 499.98719566504843,
+      "loading": 1.9447791666666665,
+      "loading_err": 0.006875719273541452,
+      "predicted": 1.971139370702364,
+      "predicted_err": 0.008650563601367066,
+      "diff_over_cse": -2.385487385558571
+    }
+  ]
+}

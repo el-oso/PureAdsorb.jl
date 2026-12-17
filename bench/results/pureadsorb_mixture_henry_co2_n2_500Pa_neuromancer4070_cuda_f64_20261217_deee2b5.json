@@ -1,0 +1,51 @@
+{
+  "meta": {
+    "case": "co2_n2",
+    "files": [
+      "co2.yaml",
+      "n2.yaml"
+    ],
+    "mole_fractions": [
+      0.15,
+      0.85
+    ],
+    "k_ij": 0.0,
+    "pressure_pa": 500.0,
+    "temperature_k": 298.15,
+    "nsys": 16,
+    "n_warmup": 1000,
+    "n_production": 20000,
+    "ninsert": 2000000,
+    "seed": 42,
+    "backend": "cuda",
+    "gpu": "NVIDIA GeForce RTX 4070",
+    "host": "neuromancer4070",
+    "julia": "1.13.5",
+    "commit": "deee2b5",
+    "date": "2026-12-17T19:41:24.299"
+  },
+  "rows": [
+    {
+      "species": "co2.yaml",
+      "fugacity_pa": 74.99852562228558,
+      "K_H_A3_per_eV": 6.410983895183148e8,
+      "K_H_err": 3.1023665134565565e6,
+      "loading": 0.293734375,
+      "loading_err": 0.0027996234943415952,
+      "predicted": 0.3001007090509616,
+      "predicted_err": 0.0014522301188804885,
+      "diff_over_cse": -2.0185817028184907
+    },
+    {
+      "species": "n2.yaml",
+      "fugacity_pa": 424.9991147764426,
+      "K_H_A3_per_eV": 3.0531540356736913e7,
+      "K_H_err": 71165.4163564055,
+      "loading": 0.08091250000000001,
+      "loading_err": 0.0006120285884299487,
+      "predicted": 0.08098905860887731,
+      "predicted_err": 0.00018877593494696755,
+      "diff_over_cse": -0.11953307213085645
+    }
+  ]
+}

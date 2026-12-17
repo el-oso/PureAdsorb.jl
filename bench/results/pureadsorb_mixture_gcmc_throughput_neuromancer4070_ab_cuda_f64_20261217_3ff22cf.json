@@ -1,0 +1,34 @@
+{
+  "meta": {
+    "host": "neuromancer4070_ab",
+    "gpu": "NVIDIA GeForce RTX 4070",
+    "backend": "cuda",
+    "precision": "f64",
+    "julia": "1.13.5",
+    "commit": "3ff22cf",
+    "date": "2026-12-17T21:02:38.647",
+    "steps_per_cycle": 200,
+    "config": "CO2/N2 15/85, RUBTAK 3x3x3, 298.15 K, 1e5 Pa, k_ij = 0, exchange_prob 0.5, no warmup, no audit, min_cycle_length 200"
+  },
+  "samples": [
+    {
+      "nsys": 1,
+      "cycles": 400,
+      "wall_s": 22.067942978
+    },
+    {
+      "nsys": 1,
+      "cycles": 1600,
+      "wall_s": 87.791373394
+    }
+  ],
+  "fits": [
+    {
+      "nsys": 1,
+      "intercept_s": 0.16013283933333455,
+      "s_per_cycle": 0.05476952534666667,
+      "steps_per_s_per_chain": 3651.6657526989543,
+      "chain_steps_per_s": 3651.6657526989543
+    }
+  ]
+}

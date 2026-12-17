@@ -267,11 +267,12 @@ CO2, 298.15 K, matched cutoffs/precision/seed/cycle counts:
 
 | Quantity | PureAdsorb | kUPS | Combined SE | Deviation |
 |---|---|---|---|---|
-| Loading (guests) | 31.171 ± 0.577 | 31.216 ± 0.879 | 1.052 | 0.043 σ |
-| Energy (eV) | −7.4496 ± 0.1509 | −7.4346 ± 0.2410 | 0.2844 | 0.053 σ |
-| q_st (eV) | 0.26291 ± 0.00208 | 0.26036 ± 0.00298 | 0.00363 | 0.703 σ |
+| Loading (guests) | 31.745 ± 1.002 | 31.216 ± 0.879 | 1.333 | 0.40 σ |
+| Energy (eV) | −7.5963 ± 0.2617 | −7.4346 ± 0.2410 | 0.3558 | −0.45 σ |
+| q_st (eV) | 0.26516 ± 0.00519 | 0.26036 ± 0.00298 | 0.00599 | 0.80 σ |
 
-Two conventions this comparison must get right: kUPS reports the FULL system energy including
+PureAdsorb's cycle is a fixed 20 move attempts; kUPS's `min_cycle_length` of 20 is a lower bound on
+its cycle. Two conventions this comparison must get right: kUPS reports the FULL system energy including
 `U_host-host`, subtracted here via a second kUPS run of the same host at zero guests (exactly
 Milestone B's B2 issue); and kUPS's GCMC analyzer computes the OPPOSITE sign of its own Widom
 analyzer for `q_st` (`cov(U,N)/var(N) - kT` vs. `kT - <dU*W>/<W>`), so its raw output is negated
@@ -294,7 +295,8 @@ its energy.
 
 A 10-point, 3-replica isotherm at 298.15 K on a 2×2×2 supercell (`bench/gpu/irmof1_ch4_isotherm.jl`,
 UFF framework and TraPPE-UA methane from `data/trappe.yaml`) gives
-**13.55 ± 0.08 mol/kg at 36 atm**, 33% above the 10.17 mol/kg Eddaoudi et al. (Science 2002, 295,
+**13.57 ± 0.05 mol/kg at 36 atm** (5,000 warmup and 20,000 production cycles of 20 move
+attempts), 33% above the 10.17 mol/kg Eddaoudi et al. (Science 2002, 295,
 469) measured. No published RASPA GCMC curve for literal IRMOF-1 was found to compare against (the
 MOFX-DB "hMOF-6" curve is a fluorinated-linker derivative), so this is a check of plausibility, not
 a code-to-code validation.
@@ -310,10 +312,12 @@ pressure (1 bar) and the binary interaction parameters (`k_ij = 0`). Everything 
 file used unchanged: `examples/adsorbate/{co2,n2,ch4}.yaml`, `examples/lennard_jones/trappe.yaml`
 and `examples/host/RUBTAK.cif` (copied in `data/`), with the settings of the single-species GCMC
 comparison above: RUBTAK 3×3×3, 298.15 K, 12 Å real-space and Ewald cutoffs, Ewald precision 1e-6,
-1000 warmup and 10,000 production cycles, `cycle_length` 20 (kUPS: `min_cycle_length` 20), kUPS's default move weights. The
+kUPS's default move weights. kUPS runs 1000 warmup and 10,000 production cycles with
+`min_cycle_length` 20; PureAdsorb runs fixed cycles of `cycle_length` 20 move attempts, at two
+lengths (1000 warmup and 10,000 production cycles, and 10,000 warmup and 30,000 production cycles). The
 kUPS inputs are `bench/kups_mixture_{co2_n2,co2_ch4}_rubtak.yaml`, run by
 `bench/run_kups_mixture.sh`; PureAdsorb runs `bench/gpu/mixture_gcmc.jl` on the RTX 4070 in Float64
-(PureAdsorb commit `bf4073b`, kUPS commit `7bbe7f7`). A comparison script,
+(PureAdsorb commit `deee2b5`, kUPS commit `7bbe7f7`). A comparison script,
 `bench/mixture_vs_kups.jl`, writes `pureadsorb_mixture_vs_kups_*.json`.
 
 PureAdsorb runs 8 independent chains of one seed-42 batch; the quoted value is the mean over chains
@@ -326,24 +330,28 @@ convention is opposite to PureAdsorb's, and PureAdsorb does not report it for mi
 
 CO2/N2 15/85, 1 bar (fugacities 14,941 Pa and 84,965 Pa):
 
-| Quantity | PureAdsorb | kUPS | Combined SE | Deviation |
-|---|---|---|---|---|
-| CO2 loading (molecules) | 42.647 ± 0.369 | 42.995 ± 0.441 | 0.575 | −0.61 σ |
-| N2 loading (molecules) | 10.641 ± 0.095 | 10.792 ± 0.114 | 0.148 | −1.02 σ |
-| Energy (eV) | −11.757 ± 0.097 | −11.881 ± 0.112 | 0.149 | 0.83 σ |
+| Quantity | kUPS | PureAdsorb, 11,000 cycles | Deviation | PureAdsorb, 40,000 cycles | Deviation |
+|---|---|---|---|---|---|
+| CO2 loading (molecules) | 42.995 ± 0.441 | 41.260 ± 0.319 | −3.19 σ | 43.013 ± 0.343 | 0.03 σ |
+| N2 loading (molecules) | 10.792 ± 0.114 | 10.830 ± 0.154 | 0.20 σ | 10.663 ± 0.098 | −0.86 σ |
+| Energy (eV) | −11.881 ± 0.112 | −11.393 ± 0.084 | 3.48 σ | −11.858 ± 0.089 | 0.16 σ |
 
 CO2/CH4 50/50, 1 bar (fugacities 49,750 Pa and 49,895 Pa):
 
-| Quantity | PureAdsorb | kUPS | Combined SE | Deviation |
-|---|---|---|---|---|
-| CO2 loading (molecules) | 94.171 ± 0.528 | 97.215 ± 0.945 | 1.082 | −2.81 σ |
-| CH4 loading (molecules) | 18.232 ± 0.175 | 18.073 ± 0.268 | 0.320 | 0.50 σ |
-| Energy (eV) | −26.581 ± 0.131 | −27.393 ± 0.219 | 0.255 | 3.18 σ |
+| Quantity | kUPS | PureAdsorb, 11,000 cycles | Deviation | PureAdsorb, 40,000 cycles | Deviation |
+|---|---|---|---|---|---|
+| CO2 loading (molecules) | 97.215 ± 0.945 | 85.240 ± 1.301 | −7.45 σ | 94.431 ± 0.641 | −2.44 σ |
+| CH4 loading (molecules) | 18.073 ± 0.268 | 19.064 ± 0.337 | 2.30 σ | 18.128 ± 0.233 | 0.15 σ |
+| Energy (eV) | −27.393 ± 0.219 | −24.282 ± 0.323 | 7.97 σ | −26.639 ± 0.154 | 2.81 σ |
 
-The CO2/N2 case agrees within 1.1 combined standard errors in all three quantities. In the CO2/CH4
-case the CH4 loading agrees, while PureAdsorb's CO2 loading is 3.1% below kUPS's and its energy
-0.81 eV (3.0%) above, deviations of 2.8 σ and 3.2 σ. The kUPS standard errors rest on four to nine
-blocks and are themselves uncertain.
+The 40,000-cycle runs (10,000 warmup, 800,000 move attempts per chain) agree with kUPS within 3 σ
+in every quantity: within 0.9 σ for CO2/N2, and for CO2/CH4 within 0.2 σ for CH4 but with the CO2
+loading 2.9% below kUPS's (−2.44 σ) and the energy 0.75 eV (2.8%) above (2.81 σ). The 11,000-cycle
+runs (1000 warmup, 220,000 move attempts per chain) do not: the CO2/N2 CO2 loading and energy are
+3.2 σ and 3.5 σ from kUPS's, and the CO2/CH4 CO2 loading and energy 7.5 σ and 8.0 σ. The loadings
+and energies of the two lengths differ by more than their standard errors (CO2 in CO2/CH4: 85.24
+against 94.43), so these quantities depend on the run length at 11,000 cycles. The kUPS standard
+errors rest on four to nine blocks and are themselves uncertain.
 
 **Henry regime.** At low pressure each species' mixture loading should equal its own Widom Henry
 coefficient times its fugacity. `bench/gpu/mixture_henry.jl` runs `widom` on the same framework
@@ -352,18 +360,31 @@ production cycles) on CUDA:
 
 | Case | Species | Fugacity (Pa) | Mixture loading | K_H × f | Deviation |
 |---|---|---|---|---|---|
-| CO2/N2 15/85, 500 Pa | CO2 | 75.0 | 0.2943 ± 0.0017 | 0.3001 ± 0.0015 | −2.58 σ |
-| CO2/N2 15/85, 500 Pa | N2 | 425.0 | 0.08072 ± 0.00038 | 0.08099 ± 0.00019 | −0.64 σ |
-| CO2/CH4 50/50, 100 Pa | CO2 | 50.0 | 0.1971 ± 0.0012 | 0.2001 ± 0.0010 | −1.97 σ |
-| CO2/CH4 50/50, 100 Pa | CH4 | 50.0 | 0.04601 ± 0.00026 | 0.04598 ± 0.00012 | 0.10 σ |
+| CO2/N2 15/85, 500 Pa | CO2 | 75.0 | 0.2937 ± 0.0028 | 0.3001 ± 0.0015 | −2.02 σ |
+| CO2/N2 15/85, 500 Pa | N2 | 425.0 | 0.08091 ± 0.00061 | 0.08099 ± 0.00019 | −0.12 σ |
+| CO2/CH4 50/50, 100 Pa | CO2 | 50.0 | 0.1972 ± 0.0019 | 0.2001 ± 0.0010 | −1.37 σ |
+| CO2/CH4 50/50, 100 Pa | CH4 | 50.0 | 0.04607 ± 0.00044 | 0.04598 ± 0.00012 | 0.19 σ |
 
-(`pureadsorb_mixture_henry_*_20261217_bf4073b.json`.) The CO2 loadings are 1.5% to 2.0% below
-K_H × f in both mixtures.
+(`pureadsorb_mixture_henry_*_20261217_deee2b5.json`.) The CO2 loadings are 1.5% and 2.1% below
+K_H × f in the two mixtures.
+
+**Single-species CO2 control.** `bench/gpu/henry_co2_control.jl` runs the same comparison for CO2
+alone (16 chains, 1000 warmup and 60,000 production cycles, `widom` with 2,000,000 insertions):
+
+| Pressure (Pa) | Fugacity (Pa) | GCMC loading | K_H × f | Deviation |
+|---|---|---|---|---|
+| 50 | 50.0 | 0.1959 ± 0.0010 | 0.2001 ± 0.0010 | −3.04 σ |
+| 500 | 500.0 | 1.945 ± 0.007 | 2.001 ± 0.010 | −4.71 σ |
+
+(`pureadsorb_henry_co2_control_*_20261217_deee2b5.json`.) The loadings are 2.1% and 2.8% below
+K_H × f. The CO2 deficit is therefore not specific to mixtures, and both control points exceed the
+3 σ bar; its cause is not identified here.
 
 **CPU and CUDA agree.** The same seed-99 CO2/N2 run (4 chains, 500 warmup and 2500 production
-cycles) on the CPU and CUDA backends gives identical loadings (CO2 40.9973, N2 10.859) and
-energies that differ by 9e-15 eV
-(`pureadsorb_mixture_co2_n2_*_{cpu,cuda}_float64_20261217_bf4073b_seed99.json`). The energy audit
+cycles) on the CPU and CUDA backends gives identical loadings (CO2 34.1406, N2 11.0303) and
+energies that differ by 5e-15 eV
+(`pureadsorb_mixture_co2_n2_*_{cpu,cuda}_float64_20261217_deee2b5_seed99.json`). The run is short;
+the check is the equality of the backends, not the loadings' values. The energy audit
 runs every 500 cycles in every run above and raised no failure.
 
 **Ideal-gas limit on CUDA.** `test/mixture_moves_tests.jl` runs the independent-Poisson check for

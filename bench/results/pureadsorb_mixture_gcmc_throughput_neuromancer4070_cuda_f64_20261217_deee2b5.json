@@ -1,0 +1,61 @@
+{
+  "meta": {
+    "host": "neuromancer4070",
+    "gpu": "NVIDIA GeForce RTX 4070",
+    "backend": "cuda",
+    "precision": "f64",
+    "julia": "1.13.5",
+    "commit": "deee2b5",
+    "date": "2026-12-17T20:15:34.496",
+    "steps_per_cycle": 200,
+    "config": "CO2/N2 15/85, RUBTAK 3x3x3, 298.15 K, 1e5 Pa, k_ij = 0, exchange_prob 0.5, no warmup, no audit, cycle_length 200"
+  },
+  "samples": [
+    {
+      "nsys": 1,
+      "cycles": 400,
+      "wall_s": 21.854643472
+    },
+    {
+      "nsys": 1,
+      "cycles": 1600,
+      "wall_s": 88.022590071
+    },
+    {
+      "nsys": 1,
+      "cycles": 3200,
+      "wall_s": 176.059734104
+    },
+    {
+      "nsys": 8,
+      "cycles": 400,
+      "wall_s": 30.806081867
+    },
+    {
+      "nsys": 8,
+      "cycles": 1600,
+      "wall_s": 122.692867554
+    },
+    {
+      "nsys": 8,
+      "cycles": 3200,
+      "wall_s": 243.723794833
+    }
+  ],
+  "fits": [
+    {
+      "nsys": 1,
+      "intercept_s": -0.14328400320266474,
+      "s_per_cycle": 0.0550705422416554,
+      "steps_per_s_per_chain": 3631.7056607574104,
+      "chain_steps_per_s": 3631.7056607574104
+    },
+    {
+      "nsys": 8,
+      "intercept_s": 0.6386411467973488,
+      "s_per_cycle": 0.0760205424641554,
+      "steps_per_s_per_chain": 2630.867835418333,
+      "chain_steps_per_s": 21046.942683346664
+    }
+  ]
+}

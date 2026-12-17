@@ -1055,50 +1055,34 @@ Files: `pureadsorb_units_overhead_neuromancer4070_cuda_{f64,f32}_{bare,unitful}_
 
 `bench/gpu/isotherm_bench.jl` runs `run_isotherm!` (`src/isotherm.jl`) at 298.15 K over 50
 log-spaced pressure points from 100 Pa to 1e5 Pa, 4 replicas each (nsys = 200), one batch, RTX
-4070, `commit 873c9ed`.
+4070, commit `deee2b5`, cycles of 20 move attempts. Three run lengths of the same batch:
 
-**Build time**: `FrameworkBatch`+`SystemState` for the whole 200-system batch (`ncounts = 0`
-throughout, so no per-guest placement work) took 0.279 s, against 2.96 s for a single system
-built cold in the same process (compilation-dominated) — the isotherm-scale build is dominated
-by paying the framework's own setup once, exactly as framework deduplication predicts, not by
-`nsys`. `nframeworks(batch) == 1` confirms the dedup fired.
+| Run | Cycles (warmup + production) | `t_run` (s) | Loading at 4.9e4 Pa | Loading at 1e5 Pa | File suffix |
+|---|---|---|---|---|---|
+| default | 200 + 500 | 34.9 | 60.7 ± 1.8 | 68.6 ± 3.8 | `_n700` |
+| longer | 2000 + 5000 | 336.3 | 100.3 ± 1.8 | 132.7 ± 2.8 | `_n7000` |
+| longest | 10,000 + 6000 | 769.3 | 101.0 ± 3.6 | 146.9 ± 2.3 | `_n16000` |
 
-**Run time**: 151.1 s for the full 700-cycle (200 warmup + 500 production) GCMC run over all 200
-systems, no capacity failures (`mc_insert!` never threw): the batch-wide cycle length, set by the
-highest-occupancy system at any moment (up to ~136 guests near the top of the pressure range),
-means every system in the batch attempts that many moves per cycle regardless of its own loading
-— the "wastes work on low-pressure chains" cost the design review's own "Throughput" section
-flags, paid here as wall-clock rather than a failure.
+(`PA_NWARMUP`/`PA_NPRODUCTION` set the lengths.) The highest-pressure loading differs between the
+7,000- and 16,000-cycle runs by more than their standard errors, so it depends on the run length at
+7,000 cycles; the mid-range points agree. The remaining numbers are from the 16,000-cycle run.
 
-**Shape**: loading rises monotonically at every one of the 50 points, from 0.40 guests at 100 Pa
-to 101.7 guests at 1e5 Pa. `loading/pressure` (a local Henry's-law slope) is flat at
-0.0037-0.0040 guests/Pa over the bottom 6 points (100-202 Pa) — Henry-linear, as expected well
-below saturation — and falls by a factor of ~3.7 to 0.0010-0.0016 guests/Pa over the top 6 points
-(4.9e4-1e5 Pa), a clear, physically sensible Type-I saturation curvature. The verdict: **physically
-sensible** — monotonic, Henry-linear at the low end, saturating (sub-linear) at the high end. The
-handful of points between 3.7e4 and 8.7e4 Pa (67.7, 74.9, 79.4, 86.4, 91.8, 93.4, 93.1) show a
-near-plateau with a one-point dip inside statistical error (`loading_err` there is 2.7-4.3 guests)
-rather than a real non-monotonicity — reported as seen, not smoothed.
+**Build time**: `FrameworkBatch`+`SystemState` for the 200-system batch took 0.561 s, against
+0.381 s for a single system; `nframeworks(batch) == 1` is checked by the script.
 
-**Capacity**: one value (200) for the whole batch, sized from a short pilot run at the highest
-pressure rather than any a priori estimate (`run_isotherm!`'s own docstring explains why a
-per-pressure capacity is not attempted). Worst-case occupancy across all 50 points' replicas
-tops out at 136/200 (68%) at the highest pressure; at the lowest pressures max occupancy is
-4-6 out of 200 (2-3%) — confirming the design's own prediction that a single batch-wide capacity
-is wasteful at the low end (reserved memory only, since every energy loop is bounded by live
-occupancy, not capacity) without ever saturating at the high end. The capacity diagnostic did
-**not** fire.
+**Shape**: loading rises at every one of the 50 points, from 0.41 guests at 100 Pa to 146.9 guests
+at 1e5 Pa. `loading/pressure` is flat at 0.0038-0.0041 guests/Pa over the bottom 6 points
+(100-202 Pa) and falls to 0.0015-0.0020 guests/Pa over the top 6 points (4.9e4-1e5 Pa). The curve
+is still rising at 1e5 Pa and shows no plateau.
 
-**A pre-existing numerical finding, found while building this isotherm — now fixed** (below):
-`audit_energy!`'s tolerance was occasionally too tight once `nmoves` reached the low thousands on
-a CUDA-driven chain. The root cause was not a rounding-bound gap: `run_nvt!`/`run_gcmc!`'s
-`run_audit!` never copied `state.sk_abs_accum`/`energy_abs_accum` from the device before sizing the
-tolerance, so it was computed from an all-zero host copy instead of the real, device-accumulated
-running sum, on every backend where `dst` is not the same allocation as `state` (CUDA, ROCm — not
-`CPU()`). `isotherm_bench.jl` still sets `n_audit` past this run's end, since a mid-run audit
-under any tolerance is orthogonal to what this benchmark measures.
+**Capacity**: one value (200) for the whole batch. Worst-case occupancy across all 50 points'
+replicas is 169/200 (85%) at the highest pressure; at the lowest pressures it is 5-7 out of 200.
+The capacity diagnostic did not fire.
 
-File: `pureadsorb_isotherm_co2_rubtak_neuromancer_cuda_f64_20260927_873c9ed.json`.
+**Audit**: `isotherm_bench.jl` sets `n_audit` past this run's end; see "Audit tolerance
+false-positive rate (CUDA)" below.
+
+Files: `pureadsorb_isotherm_co2_rubtak_neuromancer_cuda_f64_20261217_deee2b5_{n700,n7000,n16000}.json`.
 
 ## Audit tolerance false-positive rate (CUDA), before/after the sync fix
 
@@ -1171,16 +1155,16 @@ unset (defaulting to `RunConfig`'s 0.5, the only nonzero weight, so every cycle 
 attempt). Task 9 matches both quirks literally rather than correcting them, since correcting
 either would no longer be the same case. `bench/gcmc_vs_kups.jl` runs the PureAdsorb side at the
 matched parameters (RUBTAK 3x3x3, CO2, 298.15 K, real-space/Ewald cutoff 12 A, Ewald precision
-1e-6, `num_warmup_cycles=1000`, `num_cycles=10000`, `min_cycle_length=20`, seed 42, capacity 300,
+1e-6, `num_warmup_cycles=1000`, `num_cycles=10000`, PureAdsorb `cycle_length=20` (kUPS `min_cycle_length=20`), seed 42, capacity 300,
 CPU backend) and writes the combined comparison:
 
 | Quantity | PureAdsorb | kUPS | Combined SE | Deviation |
 |---|---|---|---|---|
-| Loading (guests) | 31.171 ± 0.577 | 31.216 ± 0.879 | 1.052 | 0.043 σ |
-| Energy (eV) | −7.4496 ± 0.1509 | −7.4346 ± 0.2410 | 0.2844 | 0.053 σ |
-| q_st (eV) | 0.26291 ± 0.00208 | 0.26036 ± 0.00298 | 0.00363 | 0.703 σ |
+| Loading (guests) | 31.745 ± 1.002 | 31.216 ± 0.879 | 1.333 | 0.40 σ |
+| Energy (eV) | −7.5963 ± 0.2617 | −7.4346 ± 0.2410 | 0.3558 | −0.45 σ |
+| q_st (eV) | 0.26516 ± 0.00519 | 0.26036 ± 0.00298 | 0.00599 | 0.80 σ |
 
-`pureadsorb_gcmc_vs_kups_neuromancer4070_f64_20260927_db76305.json` (PureAdsorb on CPU, kUPS on
+`pureadsorb_gcmc_vs_kups_neuromancer4070_f64_20261217_deee2b5.json` (PureAdsorb on CPU, kUPS on
 the RTX 4070); the raw kUPS output (`bench/run_kups_gcmc.sh main`) is
 `kups_gcmc_main_neuromancer4070_f64_20260927.json`.
 
@@ -1230,11 +1214,13 @@ did not attempt one (task 10 covers PureAdsorb's own throughput separately).
 
 ### Methane in IRMOF-1 at 298.15 K
 
-`pureadsorb_isotherm_ch4_irmof1_neuromancer_cuda_f64_20260928_072d494.json`, produced by
+`pureadsorb_isotherm_ch4_irmof1_neuromancer_cuda_f64_20261217_deee2b5_n25000.json`, produced by
 `bench/gpu/irmof1_ch4_isotherm.jl`: 10 pressures from 0.5 to 36 bar, 3 replicas, 2×2×2 supercell
-of `data/IRMOF-1_P1.cif`, RTX 4070, Float64, 500 warmup + 1000 production cycles. At 36 atm
-(3.6477e6 Pa) the loading is 13.55 ± 0.08 mol/kg, against 10.17 mol/kg measured by Eddaoudi et al.
-(Science 2002, 295, 469). The structure file's provenance and the reasons this is not a
+of `data/IRMOF-1_P1.cif`, RTX 4070, Float64, 5000 warmup + 20,000 production cycles of 20 move
+attempts (`PA_NWARMUP=5000 PA_NPRODUCTION=20000`; 109 s). At 36 atm
+(3.6477e6 Pa) the loading is 13.57 ± 0.05 mol/kg; the same script with its default 500 + 1000
+cycles (`..._n1500.json`, 18.5 s) gives 10.82 ± 0.25 mol/kg. The experimental value is 10.17 mol/kg
+(Eddaoudi et al., Science 2002, 295, 469). The structure file's provenance and the reasons this is not a
 code-to-code comparison are in `docs/src/validation.md`.
 
 ## Task 10: GCMC throughput against kUPS, and per-system memory
@@ -1325,3 +1311,30 @@ insertions over three points. The summary table is in `docs/src/benchmarks.md`.
 - `verify_20261215/pa.out`: PureAdsorb benchmark output for the `e85ca1e` points.
 - `verify_20261215/t1b_kups.log`, `t1b_kups.h5`: kUPS v1.1.0 Widom run at 10^6 insertions
   (250 blocks, seed 42) used for the physics-agreement note in `docs/src/validation.md`.
+
+## Fixed-length GCMC cycle: PureAdsorb re-measurements (2026-12-17)
+
+PureAdsorb `deee2b5`, RTX 4070 (`neuromancer4070`), Float64. Every GCMC cycle is exactly
+`cycle_length` move attempts. kUPS files are the ones listed above and are not re-run.
+
+- `pureadsorb_gcmc_vs_kups_neuromancer4070_f64_20261217_deee2b5.json`: single-species CO2 in
+  RUBTAK 3x3x3 at 1e4 Pa (`bench/gcmc_vs_kups.jl`, CPU), 1000 + 10,000 cycles.
+- `pureadsorb_mixture_{co2_n2,co2_ch4}_neuromancer4070_cuda_float64_20261217_deee2b5_{n11000,n40000}.json`:
+  binary runs (`bench/gpu/mixture_gcmc.jl`, 8 chains) of 1000 + 10,000 and 10,000 + 30,000 cycles.
+  `pureadsorb_mixture_vs_kups_*_20261217_deee2b5_{n11000,n40000}.json` are the comparisons with
+  the pooled kUPS runs (`bench/mixture_vs_kups.jl`), in `docs/src/validation.md`.
+- `pureadsorb_mixture_co2_n2_neuromancer4070_{cpu,cuda}_float64_20261217_deee2b5_seed99.json`:
+  4 chains, 500 + 2500 cycles; identical loadings on both backends.
+- `pureadsorb_mixture_henry_{co2_n2_500Pa,co2_ch4_100Pa}_neuromancer4070_cuda_f64_20261217_deee2b5.json`
+  and `pureadsorb_henry_co2_control_neuromancer4070_cuda_f64_20261217_deee2b5.json`
+  (`bench/gpu/henry_co2_control.jl`, CO2 alone at 50 and 500 Pa): mixture and single-species
+  loading against `K_H * f`, in `docs/src/validation.md`.
+- `pureadsorb_isotherm_ch4_irmof1_neuromancer_cuda_f64_20261217_deee2b5_{n1500,n25000}.json`:
+  methane in IRMOF-1, 500 + 1000 and 5000 + 20,000 cycles.
+- `pureadsorb_mixture_gcmc_throughput_neuromancer4070_cuda_f64_20261217_deee2b5.json`:
+  binary GCMC throughput (`bench/gpu/mixture_gcmc_bench.jl`), 200-step cycles, 400/1600/3200 cycles
+  at 1 framework and 8 frameworks: 3,632 and 21,047 chain-steps/s (0.0551 s and 0.0760 s per cycle),
+  against kUPS v1.1.0's 4,235 and 15,761. `..._neuromancer4070_ab_cuda_f64_20261217_{3ff22cf,deee2b5}.json`
+  are two-point (400, 1600 cycles) one-framework fits of the commit before the fixed-length change
+  and of `deee2b5`, run back to back: 3,652 and 3,647 chain-steps/s. `..._deee2b5_repeat1.json` is
+  a second two-point `deee2b5` fit: 3,602.

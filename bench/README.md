@@ -18,5 +18,5 @@ ceiling, not 64 (`nsys = 4` on the RTX 3050, `nsys = 8` on the RTX 4070): see
 
 `run_kups_mixture.sh` runs kUPS on the binary cases in `kups_mixture_*_rubtak.yaml` (loading and
 energy, and the cycle-time fit behind the binary GCMC throughput comparison); `gpu/mixture_gcmc.jl`,
-`gpu/mixture_henry.jl` and `gpu/mixture_gcmc_bench.jl` are the PureAdsorb sides, and
+`gpu/mixture_henry.jl`, `gpu/henry_co2_control.jl` and `gpu/mixture_gcmc_bench.jl` are the PureAdsorb sides, and
 `mixture_vs_kups.jl` compares the two. Results are in `results/`.

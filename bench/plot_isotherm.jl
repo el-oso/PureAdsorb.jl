@@ -5,7 +5,7 @@
 using CairoMakie, JSON
 
 resultsdir = joinpath(@__DIR__, "results")
-path = joinpath(resultsdir, "pureadsorb_isotherm_co2_rubtak_neuromancer_cuda_f64_20260927_873c9ed.json")
+path = joinpath(resultsdir, "pureadsorb_isotherm_co2_rubtak_neuromancer_cuda_f64_20261217_deee2b5_n16000.json")
 d = JSON.parsefile(path)
 pressure = Float64.(d["pressure"])
 loading = Float64.(d["loading"])

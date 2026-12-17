@@ -887,7 +887,7 @@ the absence of a thrown error (a run that ends the cycle before it would have th
 identical to one that never came close). `GCMCResult`/`IsothermResult` report `max_occupancy` (the
 highest occupancy reached over the WHOLE run, warmup included) alongside `capacity` for exactly
 this reason: a committed 50-point isotherm run
-(`bench/results/pureadsorb_isotherm_co2_rubtak_neuromancer_cuda_f64_20260927_873c9ed.json`) fixes
-`capacity = 200` at every pressure point and reaches a highest `max_occupancy` of 136 across all
-fifty points — capacity was never approached, and this is a property of the recorded run that can
+(`bench/results/pureadsorb_isotherm_co2_rubtak_neuromancer_cuda_f64_20261217_deee2b5_n16000.json`) fixes
+`capacity = 200` at every pressure point and reaches a highest `max_occupancy` of 169 across all
+fifty points — capacity was never reached, and this is a property of the recorded run that can
 be checked without rerunning it, not an assumption about the underlying physics.

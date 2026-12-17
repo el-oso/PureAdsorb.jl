@@ -271,20 +271,24 @@ rows are PureAdsorb against itself, included for context, not part of the head-t
 ## A GCMC isotherm: CO2 in RUBTAK 3x3x3
 
 `run_isotherm!` (`src/isotherm.jl`) builds one batch of 50 log-spaced pressure points (100 Pa to
-1e5 Pa) times 4 replicas — 200 systems, one shared framework — and runs 700 cycles (200 warmup +
-500 production) as a single GCMC call. Build time is 0.28 s (framework deduplication keeps it
-close to one framework's own setup cost regardless of `nsys`); the run itself takes 151 s.
+1e5 Pa) times 4 replicas — 200 systems, one shared framework — and runs 16,000 cycles of 20 move
+attempts (10,000 warmup + 6,000 production) as a single GCMC call. Build time is 0.56 s
+(framework deduplication keeps it close to the 0.38 s of a single-system build); the run itself
+takes 769 s.
 
 ![CO2 in RUBTAK 3x3x3 isotherm: loading vs pressure](assets/isotherm_co2_rubtak.png)
 
-Loading rises monotonically at every point, from 0.40 guests at 100 Pa to 101.7 guests at 1e5 Pa:
-Henry-linear (`loading/pressure` flat at 0.0037-0.0040 guests/Pa) over the bottom six points, and
-clearly sub-linear (falling to 0.0010-0.0016 guests/Pa) over the top six — a Type-I saturation
-curve. The batch-wide capacity (200) is never approached: the worst-case occupancy across all 50
-pressures is 136/200 (68%), at the highest pressure. Full detail, including the near-plateau
-between 3.7e4 and 8.7e4 Pa (inside statistical error, not a real non-monotonicity), is in
+Loading rises at every point, from 0.41 guests at 100 Pa to 146.9 guests at 1e5 Pa:
+Henry-linear (`loading/pressure` flat at 0.0038-0.0041 guests/Pa) over the bottom six points, and
+sub-linear (falling to 0.0015-0.0020 guests/Pa) over the top six. The curve is still rising at
+1e5 Pa; it does not reach a plateau in this pressure range. The batch-wide capacity (200) is never
+reached: the worst-case occupancy across all 50 pressures is 169/200 (85%), at the highest
+pressure. The highest-pressure loadings depend on the run length: a 7,000-cycle run of the same
+batch (2,000 warmup) gives 132.7 ± 2.8 guests at 1e5 Pa, and a 700-cycle run (200 warmup) gives
+68.6 ± 3.8, against 146.9 ± 2.3 from the 16,000-cycle run; at 4.9e4 Pa the 7,000- and
+16,000-cycle runs give 100.3 ± 1.8 and 101.0 ± 3.6. Full detail is in
 `bench/results/README.md`'s "A real isotherm" section; the source data is
-`bench/results/pureadsorb_isotherm_co2_rubtak_neuromancer_cuda_f64_20260927_873c9ed.json`.
+`bench/results/pureadsorb_isotherm_co2_rubtak_neuromancer_cuda_f64_20261217_deee2b5_n16000.json`.
 
 ## GCMC memory
 
@@ -326,18 +330,24 @@ and a cycle of exactly 200 steps (PureAdsorb `cycle_length = 200`, kUPS `min_cyc
 against cycle count is a line; its slope is the cost of one cycle and its intercept absorbs process
 start-up, compilation and per-call setup. PureAdsorb's points are one timed `run_gcmc!` call each
 after a compile run (400, 1600 and 3200 cycles,
-`pureadsorb_mixture_gcmc_throughput_neuromancer4070_cuda_f64_20261217_bf4073b.json`); kUPS's are
+`pureadsorb_mixture_gcmc_throughput_neuromancer4070_cuda_f64_20261217_deee2b5.json`); kUPS's are
 whole-process wall times (400, 1600 and 3200 cycles at 1 framework, 400, 1000 and 2000 at 8,
 `kups_mixture_co2_n2_nscale{1,8}_neuromancer4070_f64_20261217.json`, kUPS commit `7bbe7f7`). One run
-per point; the table is each file's own `fit` entry. PureAdsorb is commit `bf4073b`.
+per point; the table is each file's own `fit` entry. PureAdsorb is commit `deee2b5`.
 
 | Frameworks | kUPS v1.1.0 (chain-steps/s) | PureAdsorb (chain-steps/s) | Ratio |
 |---|---|---|---|
-| 1 | 4,235 | 4,454 | 1.05× |
-| 8 | 15,761 | 24,596 | 1.56× |
+| 1 | 4,235 | 3,632 | 0.86× |
+| 8 | 15,761 | 21,047 | 1.34× |
 
 A chain-step is one attempted move of one system. The per-cycle slopes are 0.0472 s (kUPS) and
-0.0449 s (PureAdsorb) at one framework, 0.1015 s and 0.0651 s at eight.
+0.0551 s (PureAdsorb) at one framework, 0.1015 s and 0.0760 s at eight.
+
+The cost of a 200-step cycle is the same under the occupancy-sized and the fixed cycle rule: a two-point fit (400 and
+1600 cycles, one framework) with the commit before the fixed-length change (`3ff22cf`) gives 3,652
+chain-steps/s and with `deee2b5` 3,647 (`pureadsorb_mixture_gcmc_throughput_neuromancer4070_ab_cuda_f64_20261217_{3ff22cf,deee2b5}.json`),
+and a second two-point fit of `deee2b5` gives 3,602
+(`..._20261217_deee2b5_repeat1.json`).
 
 ## Reproducing
 
@@ -390,8 +400,8 @@ PA_HOST=neuromancer4070 julia --project=bench/gpu bench/gpu/mixture_gcmc_bench.j
 # PureAdsorb's own per-system GCMC memory footprint (no GPU needed)
 julia --project=bench/gpu bench/gpu/gcmc_memory_bench.jl
 
-# The isotherm (Milestone C task 6); regenerating the run itself needs the RTX 4070 and ~3 minutes
-PA_HOST=neuromancer4070 PA_BACKEND=cuda PA_PRECISION=f64 julia --project=bench/gpu bench/gpu/isotherm_bench.jl
+# The isotherm (Milestone C task 6); regenerating the run itself needs the RTX 4070 and ~13 minutes
+PA_HOST=neuromancer4070 PA_BACKEND=cuda PA_PRECISION=f64 PA_NWARMUP=10000 PA_NPRODUCTION=6000 julia --project=bench/gpu bench/gpu/isotherm_bench.jl
 
 # Regenerate the isotherm figure above from the committed JSON only
 julia --project=bench bench/plot_isotherm.jl

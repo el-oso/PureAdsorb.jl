@@ -48,13 +48,17 @@
     # VISIT-COUNT totals (the shared per-cycle normalization cancels), and `⟨exp(-ΔU_ins/kT)⟩_N` is
     # the ratio of `sW`'s total to `sWcount`'s total.
     #
+    # Each recorded cycle is `cycle_length` move attempts long. Samples one attempt apart are strongly
+    # autocorrelated (integrated autocorrelation time of N ~ 190 attempts here, ~18 cycles at 20), which
+    # leaves too few effective samples for the jackknife blocks to resolve the ratios.
+    #
     # `insertion_constant_term` (`src/nvt.jl`) is recomputed fresh every PRODUCTION cycle from the
     # chain's live occupancy (E4: it depends on `N`, and `N` drifts here, unlike NVT), never cached
     # across cycles.
     function gcmc_widom_by_occupancy(
             batch::PureAdsorb.FrameworkBatch{F}, state::PureAdsorb.SystemState{F}, guest::PureAdsorb.Guest{F, N}, ff::PureAdsorb.ForceField{F};
             T, n_warmup::Integer, n_production::Integer, n_widom_per_cycle::Integer, step_trans, step_rot, fugacity,
-            exchange_prob::Real = 0.5, cycle_length::Integer = 1, seed::Integer = 0, widom_seed::Integer = seed + 1_000_003,
+            exchange_prob::Real = 0.5, cycle_length::Integer = 20, seed::Integer = 0, widom_seed::Integer = seed + 1_000_003,
             backend = CPU(), groupsize::Integer = PureAdsorb.DEFAULT_GROUPSIZE, nblocks_per_chain::Integer = 1,
             maxN::Integer = 40, nblocks::Integer = 10
         ) where {F, N}

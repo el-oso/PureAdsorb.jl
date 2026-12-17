@@ -62,16 +62,38 @@ slightly high or low in one code moves μ_ex, K_H and q_st together. The referen
 acceptance criterion is 3 combined standard errors, so this run passes with room to spare.
 
 **Agreement with kUPS v1.1.0.** The same case was re-run with kUPS v1.1.0 (commit `7bbe7f7`,
-JAX 0.10.0, RTX 4070): 1000 cycles × 1000 insertions (1,000,000 insertions, `n_samples =
-1,000,000` in the HDF5 output), 250 blocks, seed 42
-(`bench/results/verify_20261215/t1b_kups.log`). It gives μ_ex = −0.14291 ± 0.00021 eV,
-K_H = 6.229e8 ± 5.1e6 Å³/eV and q_st = 0.26214 ± 0.00030 eV. The PureAdsorb means in the table
-above (−0.1436470 eV, 6.410616e8 Å³/eV, 0.2629071 eV; 20 blocks, standard errors in the table) differ
-from these by 2.4, 2.4 and 1.9 combined standard errors (μ_ex, K_H, q_st), using each run's own
-block-averaging standard error. That is inside the 3-standard-error acceptance criterion but
-larger than the 1.3 to 1.4 found against `e183c9a`. kUPS v1.1.0 gives a smaller |μ_ex|, K_H and
-q_st than PureAdsorb. The cause was not investigated. Not checked:
-more than one kUPS seed, and whether the two codes use the same Boltzmann constant value.
+JAX 0.10.0, RTX 4070): 1000 cycles × 1000 insertions (1,000,000 insertions), 250 blocks, five
+seeds (`bench/results/verify_20261215/t1b_kups.log` for seed 42 and
+`bench/results/verify_20261217/t1b_kups_seed{1,2,3,4}.log`). Each value is the run's mean ± its
+own block-averaging standard error.
+
+| Seed | μ_ex (eV) | K_H (Å³/eV) | q_st (eV) |
+|---|---|---|---|
+| 1 | −0.14319 ± 0.00022 | 6.298e8 ± 5.3e6 | 0.26229 ± 0.00034 |
+| 2 | −0.14297 ± 0.00021 | 6.245e8 ± 5.2e6 | 0.26234 ± 0.00030 |
+| 3 | −0.14342 ± 0.00022 | 6.353e8 ± 5.4e6 | 0.26277 ± 0.00031 |
+| 4 | −0.14314 ± 0.00023 | 6.286e8 ± 5.5e6 | 0.26232 ± 0.00033 |
+| 42 | −0.14291 ± 0.00021 | 6.229e8 ± 5.1e6 | 0.26214 ± 0.00030 |
+| mean | −0.14313 | 6.282e8 | 0.26237 |
+| SD across seeds | 0.00020 | 4.9e6 | 0.00024 |
+| mean per-run SE | 0.00022 | 5.3e6 | 0.00032 |
+
+The across-seed SD is 0.92, 0.92 and 0.74 times the mean per-run standard error for μ_ex, K_H
+and q_st, so the per-run error bars are consistent with the seed-to-seed scatter. Seed 42 is
+not an outlier. The PureAdsorb means in the table above (−0.1436470 eV, 6.410616e8 Å³/eV,
+0.2629071 eV; 20 blocks) lie 2.6, 2.6 and 2.3 across-seed SDs from the five-seed kUPS means,
+and 2.2, 2.2 and 1.8 combined standard errors (the across-seed SD divided by √5, combined in
+quadrature with PureAdsorb's standard error). PureAdsorb is above the kUPS mean in K_H and
+q_st and has the larger |μ_ex|. The deviation is inside the 3-standard-error acceptance
+criterion but larger than the 1.3 to 1.4 found against `e183c9a`, and it does not shrink with
+more kUPS seeds. The cause was not investigated.
+
+The two codes use slightly different physical constants. kUPS v1.1.0 uses the CODATA 2018
+(2019 SI) values k_B = 1.380649e-23 J/K and e = 1.602176634e-19 C
+(`src/kups/core/units/constants.py`); PureAdsorb uses the CODATA 2014 values 1.38064852e-23 J/K
+and 1.6021766208e-19 C (`src/constants.jl`). The relative difference in k_B/e is 3.4e-7 (k_B
+differs by 3.5e-7 and e by 8e-9), which is far smaller than the relative statistical
+error of these runs (1.5e-3 in μ_ex, 8e-3 in K_H).
 
 ## Milestone B (NVT) validation ladder
 

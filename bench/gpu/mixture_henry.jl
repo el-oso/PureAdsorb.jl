@@ -1,8 +1,8 @@
 # Henry-regime check of the binary GCMC: at low total pressure each species' mixture loading
 # equals its own Widom Henry coefficient times its fugacity, <N_s> = K_H,s * f_s. K_H,s comes from a
-# single-species `widom` run on the same RUBTAK 3x3x3 framework; the mixture chains run on the
+# `widom` runs (mean of five seeds) on the same RUBTAK 3x3x3 framework; the mixture chains run on the
 # same backend. Cases and settings as in `mixture_gcmc.jl`; `PA_PRESSURE` is the total pressure in
-# Pa (default 1000), `PA_NINSERT` the Widom insertions per species (default 2_000_000).
+# Pa (default 1000), `PA_NINSERT` the Widom insertions per species and seed (default 2_000_000).
 using PureAdsorb, JSON, LinearAlgebra, Dates, KernelAbstractions
 BLAS.set_num_threads(1)
 
@@ -37,9 +37,15 @@ sc = replicate(fw, (3, 3, 3))
 ewald = EwaldParams(cutoff = 12.0, precision = 1.0e-6)
 fug = peng_robinson_fugacity(P_pa, T_k, [g.tc for g in gl], [g.pc for g in gl], [g.omega for g in gl], spec.y, zeros(2, 2))
 
-widoms = map(gl) do g
-    widom(FrameworkBatch([sc], ff, g, ewald), g; T = T_k, ninsert, seed, nblocks = 10, backend)[1]
+# Henry coefficient: mean over `nseeds` independent `widom` runs (seeds seed, seed+1, ...), with the
+# standard error from the spread between seeds. A single run's block error underestimates the
+# seed-to-seed spread of the estimator.
+function henry(b, g; nseeds = 5, kw...)
+    Ks = [widom(b, g; kw..., seed = seed + i, nblocks = 10)[1].K_H for i in 0:(nseeds - 1)]
+    return (; K_H = sum(Ks) / nseeds, K_H_err = sqrt(sum(abs2, Ks .- sum(Ks) / nseeds) / (nseeds - 1) / nseeds), K_H_seeds = Ks)
 end
+
+widoms = map(g -> henry(FrameworkBatch([sc], ff, g, ewald), g; T = T_k, ninsert, backend), gl)
 
 gs = Guests(gl...)
 b = FrameworkBatch(fill(sc, nsys), ff, gs, ewald)
@@ -58,6 +64,7 @@ rows = map(1:2) do s
     cse = sqrt(load_err^2 + predicted_err^2)
     (;
         species = spec.files[s], fugacity_pa = fug.f[s], K_H_A3_per_eV = widoms[s].K_H, K_H_err = widoms[s].K_H_err,
+        K_H_seeds = widoms[s].K_H_seeds,
         loading = load, loading_err = load_err, predicted = predicted, predicted_err, diff_over_cse = (load - predicted) / cse,
     )
 end
